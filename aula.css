@@ -1,0 +1,258 @@
+#aula {
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 72% 44%, #260740, transparent 66%),
+    linear-gradient(145deg, #10051e, #230825 68%, #13051e);
+  font-family: Kanit, system-ui, sans-serif;
+}
+.aula-header {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  padding: 8px 116px;
+  z-index: 10;
+}
+.aula-header h1 { margin: 0; font-size: clamp(15px, 2.1vw, 29px); font-weight: 600; text-align: center }
+.aula-header h1:focus { outline: 0 }
+.aula-menu { position: absolute; right: clamp(10px, 3vw, 42px); top: 10px; display: flex; align-items: center; gap: 6px }
+.aula-menu > a, .aula-menu > button {
+  background: transparent; padding: 6px; display: inline-grid; place-items: center; min-height: 40px; min-width: 34px;
+}
+.aula-menu > a { font-size: 24px; line-height: 1 }
+#aula-outline {
+  position: absolute; top: calc(100% + 6px); right: 0; width: min(300px, calc(100vw - 24px));
+  padding: 13px; border-radius: 10px; border: 1px solid #655376;
+  background: #211a29; box-shadow: 0 12px 30px #0c041ab0;
+  animation: aula-appear .2s ease-out;
+}
+#aula-outline p { margin: 0 0 5px; color: #cab9dd; font-size: .86rem }
+#aula-outline summary { cursor: pointer; background: #34244c; border-radius: 6px; padding: 8px }
+#aula-outline button { display: block; background: transparent; text-align: start; padding: 8px 10px; width: 100% }
+#aula-outline [aria-current] { color: #e2ccff; background: #38284b; border-left: 2px solid #c29aff }
+.aula-stage {
+  --instruction-space: clamp(58px, 10dvh, 82px);
+  display: grid;
+  grid-template-rows: var(--instruction-space) minmax(0, 1fr) auto;
+  align-content: center;
+  justify-items: center;
+  align-self: center;
+  width: min(100%, 1536px);
+  height: min(100%, 710px);
+  padding: 4px clamp(10px, 3vw, 40px);
+  margin-inline: auto;
+}
+#aula-instruction {
+  position: relative; z-index: 2; pointer-events: none;
+  grid-row: 1; padding: 0 5px; max-width: 670px; margin: 4px auto;
+  text-align: center; font-size: clamp(15px, 2.1vw, 25px); line-height: 1.22;
+  align-self: center; font-weight: 400; animation: aula-appear .4s ease-out;
+}
+.aula-neck {
+  grid-row: 2; position: relative; width: min(100%, 1450px); height: 100%; min-height: 0;
+  display: grid; place-items: center; align-self: center; isolation: isolate;
+}
+#aula[data-interactive="true"] .aula-neck {
+  translate: 0 -20px;
+}
+#aula-content-image { grid-row: 2; max-width: 100%; max-height: 100%; min-height: 0; object-fit: contain; align-self: center }
+.aula-neck img { display: block; width: 100%; max-height: 100%; object-fit: contain; opacity: 1 }
+#aula-neck-model { position: absolute; inset: clamp(-140px, -16dvh, -60px) -3vw; pointer-events: none }
+.has-model #aula-neck-model { pointer-events: auto; touch-action: none; cursor: grab }
+.has-model #aula-neck-model:active { cursor: grabbing }
+#aula-neck-model canvas { display: block; width: 100%; height: 100% }
+.has-model img, .has-model #aula-neck-target { visibility: hidden }
+.aula-model-badge, #aula-neck-target span {
+  position: absolute; translate: -50% -50%; display: grid; place-items: center;
+  width: clamp(15px, 2.2vw, 27px); aspect-ratio: 1; border-radius: 50%;
+  font-weight: 600; line-height: 1; color: #1a0b12; background: #ff5465;
+  box-shadow: 0 0 13px #ff526990;
+}
+#aula-neck-target { position: absolute; inset: 0; pointer-events: none }
+#aula-neck-target span { left: 27%; top: var(--target-y, 65%) }
+#aula-neck-target[data-fret="2"] span { left: 35%; }
+#aula-tab { grid-row: 3; position: relative; z-index: 2; width: 100%; overflow: hidden; margin-bottom: clamp(10px, 3dvh, 24px); border-radius: 9px; animation: aula-tab-in .58s cubic-bezier(.2,.8,.2,1) both }
+:is(#aula-tab, #guitar-reading-tab) .highway {
+  --tab-u: clamp(.4px, 1.7vh / 24, .64px);
+  --title-row: calc(35 * var(--tab-u));
+  --line-start: calc(65 * var(--tab-u));
+  --lane: calc(32 * var(--tab-u));
+  --stave: calc(255 * var(--tab-u));
+  --measure: clamp(230px, 39vw, 525px);
+  min-height: var(--stave);
+  padding: 0;
+}
+:is(#aula-tab, #guitar-reading-tab) #score { padding-bottom: 0 }
+:is(#aula-tab, #guitar-reading-tab) .string span { width: calc(27 * var(--tab-u)); height: calc(27 * var(--tab-u)); font-size: calc(22 * var(--tab-u)) }
+:is(#aula-tab, #guitar-reading-tab) .note { font: 600 calc(32 * var(--tab-u))/1 Kanit, system-ui, sans-serif }
+#aula-tab .aula-current { outline: 1px solid #dad0eb; outline-offset: 1px; border-radius: 4px }
+#aula-tab .aula-current .fret { color: #fff }
+#aula-tab .aula-lane-target { background: color-mix(in srgb, var(--aula-string), transparent 45%) }
+#aula-tab .aula-passed .fret { color: #b6afbc }
+#aula-tab .aula-passed::after { content: attr(data-aula-result); position: absolute; left: 100%; color: #a5e9c4; font-size: .72em }
+#aula-tab .note.correct .fret, #aula-tab .note.error .fret { color: #b6afbc }
+#aula-tab .note.correct::after, #aula-tab .note.error::after { position: absolute; left: 100%; font-size: .72em }
+#aula-tab .note.correct::after { content: "✓"; color: #a5e9c4 }
+#aula-tab .note.error::after { content: "×"; color: #ffadb7 }
+#aula[data-intro="true"] .aula-stage { grid-template-rows: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); }
+#aula[data-intro="true"] #aula-instruction { align-self: end; margin-bottom: 8px }
+#aula[data-intro="true"] .aula-neck { align-self: start }
+#aula[data-screen="1"] .aula-neck { animation: aula-neck-rise .7s cubic-bezier(.2,.8,.2,1) both }
+.aula-footer { position: relative; z-index: 3; display: grid; justify-items: center; }
+.aula-footer > .aula-nav { padding-bottom: max(8px, env(safe-area-inset-bottom)) }
+.aula-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 8px }
+#aula-player { width: 100% }
+#aula-player :is(#repeat, [data-panel="volume"], [data-panel="settings"]) { display: none }
+#aula-player .progress #duration { white-space: nowrap }
+.aula-nav button {
+  background: #362746; border-radius: 6px; color: #fff; padding: 5px 10px;
+  border: 1px solid #6e5485; min-height: 34px; position: relative;
+}
+#aula-next { background: #d5baff; color: #241339; font-weight: 600 }
+.aula-nav button:disabled { opacity: .5 }
+#aula-player [data-tip] { position: relative }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; z-index: 9; pointer-events: none;
+  left: 50%; bottom: calc(100% + 10px); translate: -50% 4px; width: max-content; max-width: 135px;
+  background: #332848; color: #fff; border: 1px solid #785d99; padding: 6px; border-radius: 6px;
+  font-size: 12px; line-height: 1.22; text-align: center; opacity: 0; transition: opacity .18s, translate .18s;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  opacity: 1; translate: -50% 0;
+}
+@keyframes aula-appear { from { opacity: 0; transform: translateY(6px) } }
+@keyframes aula-tab-in { from { opacity: 0; transform: translateY(22px) } }
+@keyframes aula-neck-rise { from { transform: translateY(clamp(28px, 13vh, 130px)) } }
+@media (max-width: 520px) {
+  .aula-header { min-height: 48px; padding: 4px 78px 4px 4px; justify-items: start }
+  .aula-menu { top: 4px; right: 5px; gap: 0 }
+  .aula-menu > button, .aula-footer { font-size: .87rem }
+  .aula-stage { height: min(100%, 440px) }
+  #aula-player [data-tip]::after { translate: -30% 4px }
+}
+@media (max-width: 840px) {
+  #aula-player .controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  #aula-player .transport { justify-content: flex-end }
+  #aula-player .utilities { justify-content: flex-start }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aula-instruction, #aula-tab, #aula[data-screen="1"] .aula-neck, #aula-outline { animation: none }
+  [data-tip]::after { transition: none }
+}
+#aula[data-guided="true"] { position: relative; background: radial-gradient(ellipse at 65% 45%, #27004b, transparent 70%), radial-gradient(ellipse at 20% 95%, #2c0737, #0a0213 76%) }
+#aula[data-guided="true"] .aula-header { min-height: 90px; justify-items: center; padding: 8px 65px }
+#aula-guided-number { margin: 0; color: #a39aa9; font-size: clamp(14px,1.25vw,24px); font-weight: 500 }
+#aula[data-guided="true"] .aula-menu { top: 21px }
+#aula[data-guided="true"] #aula-lessons { display: none }
+#aula[data-guided="true"] #aula-close { font-size: clamp(17px,1.67vw,32px); font-weight: 500 }
+#aula[data-guided="true"] .aula-stage { height: 100%; width: 100%; }
+#aula[data-guided="true"] .aula-neck { position: static; isolation: auto; translate: none; animation: none }
+#aula[data-guided="true"] #aula-neck > img { max-height: 100%; position: relative }
+#aula-guided-model { position: absolute; inset: 0; touch-action: none; cursor: grab }
+#aula-guided-model:active { cursor: grabbing }
+#aula-guided-model canvas { width: 100%; height: 100%; display: block }
+#aula-guided-model .aula-model-badge { display: none }
+#aula[data-guided="true"] .aula-nav button { min-width: clamp(90px, 8.65vw, 166px); min-height: clamp(35px,3.125vw,60px); padding: 0 10px; border: 0; border-radius: 5px; background: #3b3b3b; font-weight: 300 }
+#aula[data-guided="true"] .aula-nav #aula-next { background: #770098; color: white }
+.aula-guided-result { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; padding: 0 12px 8px }
+.aula-guided-result p { margin: 0; font-size: clamp(14px,1.4vw,22px) }
+.aula-guided-result .riff-action { min-height: 32px }
+
+
+#aula[data-guided="true"] #aula-instruction { max-width: min(100%, 930px); font-weight: 300 }
+
+#aula[data-guided="true"] #aula-tab { margin-bottom: 0 }
+#aula[data-guided="true"] .aula-footer > .aula-nav { padding-block: 6px 10px }
+#aula[data-guided="true"] #speed { --track-fill: linear-gradient(#c600ff,#c600ff) }
+#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"]) { box-shadow: 0 0 0 calc(3 * var(--u)) #c600ff }
+#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"]) img { display: none }
+#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"])::before {
+  content: ''; width: 100%; height: 100%; background: #c600ff;
+  mask: var(--player-icon) center / contain no-repeat;
+}
+
+#aula[data-free="true"] #aula-player :is(#repeat,[data-panel="volume"],[data-panel="settings"]) { display: grid }
+
+#aula[data-free="true"] { --free-heading-size: clamp(17px,1.67vw,32px) }
+#aula[data-free="true"] .aula-header { min-height: 66px; grid-template-columns: 1fr auto 1fr; padding: 12px clamp(10px,3vw,42px); pointer-events: none }
+#aula[data-free="true"] #aula-title { grid-column: 2; font-size: var(--free-heading-size); font-weight: 500 }
+#aula[data-free="true"] .aula-menu { position: static; grid-column: 3; justify-self: end; pointer-events: auto }
+#aula[data-free="true"] #aula-close { font: 500 var(--free-heading-size)/1.12 Kanit,sans-serif; padding: 0 }
+#aula[data-free="true"] .aula-stage { --instruction-space: 0px }
+#aula[data-free="true"] #aula-tab { margin-bottom: clamp(10px,2dvh,20px) }
+#aula-free-guitar {
+  position: absolute; inset: 0; cursor: grab; touch-action: none;
+  background: url('assets/aula-braco.webp') center 39% / min(90%,1440px) auto no-repeat;
+}
+#aula-free-guitar:has(canvas) { background: none }
+#aula-free-guitar:active { cursor: grabbing }
+#aula-free-guitar canvas { display: block; width: 100%; height: 100% }
+#aula-free-guitar .aula-model-badge { pointer-events: none; box-shadow: none }
+#aula-free-tools { display: none }
+#aula[data-free="true"] .aula-footer {
+  transition: padding-bottom 240ms ease;
+}
+#aula[data-free="true"][data-player-collapsed="true"] .aula-footer {
+  padding-bottom: calc(80 * var(--u) + 8px);
+}
+#aula-player-collapse, #aula-player-toggle { display: none }
+#aula[data-free="true"] #aula-player .controls { position: relative }
+#aula[data-free="true"] #aula-player-collapse {
+  display: grid; position: absolute; inset-inline-end: max(10px,2.6vw);
+  top: 50%; translate: 0 -50%;
+}
+:is(#aula-player-toggle,#aula-player-collapse) {
+  --learn-unit: max(.7px,100vw / 1920);
+  background: #3b3b3b; box-shadow: none;
+}
+:is(#aula-player-toggle,#aula-player-collapse):hover { background: #4a4a4a }
+:is(#aula-player-toggle,#aula-player-collapse) svg.learn-row-chevron { width: max(12px,calc(18 * var(--learn-unit))); height: auto }
+#aula-player-toggle svg { transform: rotate(-90deg) }
+#aula[data-player-collapsed="true"] #aula-free-tools {
+  display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  position: absolute; inset-inline: 0; bottom: 8px;
+  align-items: center; gap: calc(30 * var(--u)); width: 100%;
+}
+#aula[data-player-collapsed="true"] #aula-compact-play { grid-column: 2 }
+#aula[data-player-collapsed="true"] #aula-player-toggle {
+  display: grid; grid-column: 3; justify-self: start;
+}
+#aula[data-free="true"] #aula-player {
+  display: grid; grid-template-rows: 1fr; opacity: 1;
+  transition: grid-template-rows 240ms ease, opacity 200ms ease;
+}
+#aula[data-free="true"] #aula-player > .player { min-height: 0; position: relative; transition: padding-block 240ms ease; }
+#aula[data-free="true"][data-player-collapsed="true"] #aula-player { grid-template-rows: 0fr; opacity: 0; overflow: clip; pointer-events: none }
+#aula[data-free="true"][data-player-collapsed="true"] #aula-player > .player { padding-block: 0; overflow: hidden }
+#aula[data-player-collapsed="true"] #aula-free-tools button {
+  animation: aula-compact-fade 190ms ease-out 240ms both;
+}
+@keyframes aula-compact-fade {
+  from { opacity: 0 }
+  to { opacity: 1 }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aula[data-free="true"] :is(.aula-footer,#aula-player,#aula-player > .player) { transition: none }
+  #aula[data-player-collapsed="true"] #aula-free-tools button { animation: none }
+}
+
+#free-note-wait { display: none }
+#aula[data-free="true"] #aula-player #free-note-wait { display: grid }
+#aula[data-free="true"] #aula-player [data-panel="guitar"] { display: none }
+#aula[data-free="true"] #aula-player .controls { --control-space: calc(30 * var(--u)); gap: var(--control-space) }
+#aula[data-free="true"] #aula-player .control-group { gap: var(--control-space) }
+#aula[data-free="true"] #selection {
+  z-index: 1; top: calc(40 * var(--tab-u)); height: var(--stave);
+  background: #8c65ff20; border-color: #a181ff85;
+}
+#practice-calibration { margin: 0 0 12px; border: 1px solid #494949; border-radius: 5px; padding: 8px }
+#practice-calibration > summary { cursor: pointer }
+#practice-calibration[open] > summary { margin-bottom: 8px }
+#input-calibration > label { display: grid; gap: 5px; margin-bottom: 10px }
+@media(max-width: 840px) {
+  #aula[data-free="true"] #aula-player .utilities { flex-wrap: wrap }
+  #aula[data-free="true"] #aula-player .controls { --control-space: 6px }
+}

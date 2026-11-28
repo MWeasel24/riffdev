@@ -1,0 +1,197 @@
+#guitar-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 65% 45%, #27004b, transparent 70%),
+              radial-gradient(ellipse at 20% 95%, #2c0737, #0a0213 76%);
+  color: white;
+}
+.guitar-intro-header { position: absolute; z-index: 2; inset: 12px 0 auto; text-align: center; pointer-events: none }
+.guitar-intro-header p { margin: 0; color: #a39aa9; font-size: clamp(14px, 1.25vw, 24px); font-weight: 500 }
+.guitar-intro-header h1 { margin: 0 80px; font-size: clamp(21px, 1.875vw, 36px); line-height: 1.1; font-weight: 500 }
+#guitar-intro-exit { position: absolute; right: 3%; top: 1em; font-size: clamp(18px, 1.67vw, 32px); font-weight: 500; pointer-events: auto }
+#guitar-intro-exit:hover { color: #efa9ff }
+.riff-stage-bars { display: flex; justify-content: center; gap: 6px; margin-top: 10px; pointer-events: auto; width: max-content; margin-inline: auto }
+.riff-stage-bars button { width: clamp(34px, 5vw, 95px); height: 20px; padding: 0; background: none }
+.riff-stage-bars button::after { content: ''; display: block; height: 8px; border-radius: 20px; background: #3b3b3b }
+#guitar-intro-view { position: absolute; inset: 0 }
+#guitar-intro-view canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
+#guitar-intro-view canvas:active { cursor: grabbing }
+#guitar-intro-view.is-locked canvas { cursor: default }
+#guitar-intro-points { position: absolute; inset: 0; pointer-events: none }
+.guitar-point {
+  position: absolute; transform: translate(-50%,-50%); pointer-events: auto;
+  width: 34px; height: 34px; display: grid; place-items: center; padding: 0; background: none;
+}
+.guitar-point::before {
+  content: ''; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #fff2ff;
+  background: #dc53f9; box-shadow: 0 0 13px #f044ff; transition: transform .18s;
+}
+.guitar-point:hover::before, .guitar-point:focus-visible::before { transform: scale(1.3) }
+.guitar-point span {
+  display: none; position: absolute; left: 100%; white-space: nowrap; padding: 4px 9px;
+  background: #1b1325; border-radius: 5px; font-size: 16px; pointer-events: none;
+}
+.guitar-point:hover span, .guitar-point:focus-visible span { display: block }
+#guitar-intro-status { position: absolute; inset: 44% 8% auto; text-align: center; pointer-events: none }
+#guitar-intro-status:empty { display: none }
+#guitar-intro-view.is-fallback #guitar-intro-points {
+  inset: 52% 8% auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+}
+#guitar-intro-view.is-fallback .guitar-point { position: static; transform: none; width: auto; height: auto; padding: 4px; }
+#guitar-intro-view.is-fallback .guitar-point span { display: block; position: static; }
+#guitar-intro-view.is-fallback .guitar-point::before { display: none }
+#guitar-intro-detail {
+  position: absolute; z-index: 3; right: 4.3%; top: 50%; transform: translateY(-50%);
+  width: min(30%, 560px); padding: clamp(16px, 2vw, 38px); border-radius: clamp(14px, 1.7vw, 32px);
+  background: #1a1420; animation: guitar-detail-in 260ms ease both;
+}
+#guitar-intro-detail h2 { margin: 0 26px 8px 0; font-size: clamp(22px, 1.7vw, 32px); font-weight: 500 }
+#guitar-intro-detail p { margin: 0; font-size: clamp(16px, 1.25vw, 24px); line-height: 1.5 }
+#guitar-intro-dismiss { position: absolute; top: 6px; right: 12px; background: none; font-size: 28px }
+@keyframes guitar-detail-in { from { opacity: 0; translate: 10px 0 } }
+.guitar-intro-footer { position: absolute; z-index: 2; bottom: max(18px, 4.2%); inset-inline: 0; display: flex; justify-content: center; gap: clamp(10px, 1.4vw, 27px); pointer-events: none }
+.guitar-intro-footer button { pointer-events: auto }
+.riff-action, .riff-hero-actions a, .learn-button {
+  --action-scale: max(.72px, 100vw / 1920);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: calc(166 * var(--action-scale)); min-height: calc(60 * var(--action-scale));
+  padding: 0 16px; border: 0; border-radius: 5px; background: #3b3b3b; color: white;
+  font-size: clamp(16px, 1.25vw, 24px); font-weight: 300; text-align: center;
+  transition: background-color .18s, opacity .18s;
+}
+.riff-action-primary, .riff-hero-actions .riff-hero-primary, .learn-button.primary { background: #770098; -webkit-text-stroke: 0 }
+.riff-action:enabled:hover, .riff-hero-actions a:hover, .learn-button:hover { background: #555; color: white }
+.riff-action-primary:enabled:hover, .riff-hero-actions .riff-hero-primary:hover, .learn-button.primary:hover { background: #9707bf }
+.riff-action:disabled { opacity: .48 }
+@media (max-width: 650px) {
+  #guitar-intro-detail { top: auto; bottom: 80px; left: 16px; right: 16px; width: auto; transform: none }
+  #guitar-intro-exit { right: 10px }
+  .guitar-intro-header h1 { margin-inline: 50px }
+}
+@media (prefers-reduced-motion: reduce) { #guitar-intro-detail { animation: none } }
+
+#guitar-tuning-lesson {
+  position: absolute;
+  inset: 14% 4% 13%;
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(0, 2.04fr);
+  align-items: center;
+  gap: clamp(20px, 3.3vw, 64px);
+  animation: tuning-lesson-enter .35s ease both;
+}
+.tuning-lesson-help, .tuning-lesson-panel {
+  background: #1a1420;
+  border-radius: clamp(14px, 1.7vw, 32px);
+  padding: clamp(15px, 2vw, 38px);
+}
+.tuning-lesson-help h2 { margin: 0 0 .55em; font-size: clamp(20px, 1.67vw, 32px); font-weight: 500 }
+.tuning-lesson-help ol { margin: 0; padding-inline-start: 1.35em; font-size: clamp(15px, 1.25vw, 24px); font-weight: 300; line-height: 1.65 }
+.tuning-lesson-help li + li { margin-top: .45em }
+.tuning-lesson-help strong { font-weight: 600 }
+.tuning-lesson-panel {
+  margin: 0; display: grid; align-items: center; grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
+  gap: clamp(14px, 2.5vw, 48px); padding: clamp(20px, 2.75vw, 53px) clamp(16px, 2.4vw, 46px);
+}
+.tuning-lesson-meter { display: grid; justify-items: center; position: relative }
+.riff-tuner-cents { font-size: clamp(14px, 1.6vw, 30px); font-variant-numeric: tabular-nums; margin-bottom: 3px; translate: 0 -5px }
+.tuning-lesson-dial { width: 100%; display: block; overflow: visible }
+.tuning-lesson-arc, .tuning-lesson-center { stroke: #3b3b3b; stroke-width: 5.5; fill: none; stroke-linecap: round }
+.tuning-lesson-center { stroke: #62f864 }
+.riff-tuner-needle { fill: #c600ff }
+.riff-tuner-note { fill: white; text-anchor: middle; font-weight: 300; font-size: 88px }
+.tuning-lesson-progress { height: 4px; width: 92%; border-radius: 4px; background: #3b3b3b; overflow: hidden; margin-top: 3px }
+.riff-tuner-fill { display: block; width: 100%; height: 100%; background: #62f864; transform: scaleX(0); transform-origin: left }
+.tuning-lesson-standard {
+  --learn-unit: max(.65px, 100vw / 1920);
+  position: relative;
+  margin-top: clamp(7px, 1.6vw, 30px);
+}
+.tuning-lesson-standard > summary {
+  cursor: pointer; list-style: none;
+  gap: 12px;
+}
+.tuning-lesson-standard > summary::-webkit-details-marker { display: none }
+.tuning-lesson-standard-info {
+  position: absolute; z-index: 1; top: calc(100% + 4px); left: 50%; transform: translateX(-50%);
+  width: max-content; padding: .4em .8em; border-radius: 8px; background: #3b3b3b;
+  font-size: clamp(12px, 1vw, 18px);
+}
+:is(#tuning-lesson-headstock,.riff-tuner-headstock) svg { display: block; width: 100%; height: auto; overflow: visible }
+.tuning-lesson-string-label { fill: white; font-size: 28px; font-family: Koulen, Kanit, sans-serif; text-anchor: middle }
+.tuning-lesson-string-ring { fill: #171819; stroke: white; stroke-width: 3 }
+.tuning-lesson-string-ring.is-tuned { stroke: var(--string-color) }
+@keyframes tuning-lesson-enter { from { opacity: 0; translate: 0 8px } }
+@media (max-width: 720px) {
+  #guitar-tuning-lesson { grid-template-columns: 1fr; align-content: safe center; overflow: auto; inset: 98px 4% 76px; gap: 10px }
+  .tuning-lesson-help ol { line-height: 1.4 }
+  .tuning-lesson-panel { padding-block: 12px }
+}
+@media (prefers-reduced-motion: reduce) { #guitar-tuning-lesson { animation: none } }
+
+.tuning-lesson-help p { margin: 0; font-size: clamp(15px, 1.25vw, 24px); font-weight: 300; line-height: 1.65 }
+#tuning-lesson-practice { display: grid; justify-items: center; gap: clamp(10px, 2vw, 38px) }
+#tuning-lesson-practice .tuning-lesson-help { width: 100% }
+#tuning-lesson-mic {
+  inline-size: clamp(58px, 7.8vw, 150px); block-size: clamp(58px, 7.8vw, 150px);
+  padding: 0; border-radius: clamp(7px, .7vw, 13px);
+  animation: tuning-mic-pulse 1.7s ease-in-out infinite;
+}
+#tuning-lesson-mic img { width: 53%; height: 53% }
+#tuning-lesson-mic[aria-pressed="true"], #tuning-lesson-mic[aria-busy="true"] { animation: none }
+#tuning-lesson-mic[aria-pressed="true"] { --purple: #c600ff }
+#tuning-lesson-mic[aria-pressed="true"] img { display: none }
+#tuning-lesson-mic[aria-pressed="true"]::before {
+  content: ''; width: 53%; height: 53%;
+  background: var(--purple);
+  mask: url('assets/mic.svg') center / contain no-repeat;
+}
+@keyframes tuning-mic-pulse {
+  50% { box-shadow: 0 0 0 7px #df64ff38; background-color: #533463 }
+}
+@media (prefers-reduced-motion: reduce) { #tuning-lesson-mic { animation: none } }
+#tuning-lesson-mic:disabled { animation: none; opacity: .6 }
+
+.riff-stage-bars { --stage-gap: 6px; gap: var(--stage-gap) }
+.riff-stage-bars button:is(.is-visited,[aria-current="step"])::after {
+  background: linear-gradient(90deg,var(--pink),var(--purple)) var(--stage-offset) center /
+    calc(var(--stage-count) * 100% + (var(--stage-count) - 1) * var(--stage-gap)) 100% no-repeat;
+}
+#guitar-reading-lesson {
+  position: absolute; z-index: 1; inset: 18% 3% 16%;
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: clamp(8px,1.5vh,20px);
+  pointer-events: none;
+}
+#guitar-reading-copy {
+  grid-row: 1; position: relative; z-index: 1; justify-self: center; text-align: center;
+  max-width: min(1100px,90%); margin: 0; padding: 0 .5em;
+  font-size: clamp(16px,1.67vw,32px); line-height: 1.35;
+  animation: tuning-lesson-enter .35s ease both;
+}
+.guitar-reading-neck { position: fixed; inset: 0 }
+#guitar-reading-model { position: absolute; inset: 0; background: url('assets/aula-braco.webp') center / contain no-repeat }
+.guitar-reading-neck.has-model #guitar-reading-model { background-image: none; pointer-events: auto; cursor: grab; touch-action: none }
+.guitar-reading-neck.has-model #guitar-reading-model:active { cursor: grabbing }
+#guitar-reading-model canvas { display: block; width: 100%; height: 100% }
+#guitar-reading-model .aula-model-badge { display: none }
+#guitar-reading-tab { grid-row: 3; position: relative; z-index: 1; overflow: hidden; border-radius: 9px; animation: tuning-lesson-enter .35s ease both }
+#guitar-reading-tab .lane.is-demonstrated { background: var(--reading-string-color) }
+#guitar-reading-tab .note.is-demonstrated { outline: 1px solid white; outline-offset: 2px; border-radius: 5px }
+#guitar-reading-tab .note.is-demonstrated .fret { color: white }
+#guitar-intro-next.is-final { animation: guitar-next-pulse 1.8s ease-in-out infinite }
+@keyframes guitar-next-pulse { 50% { box-shadow: 0 0 0 6px #dc53f933 } }
+@media (prefers-reduced-motion: reduce) {
+  #guitar-reading-copy, #guitar-reading-tab, #guitar-intro-next.is-final { animation: none }
+}
+
+
+#tuner { width: min(900px,calc(100vw - 28px)); padding: 0; border-radius: clamp(14px, 1.7vw, 32px); background: #1a1420; }
+#tuner .tuning-lesson-panel { grid-template-columns: minmax(0,38fr) minmax(0,62fr) }
+#tuner .tuning-lesson-standard-info { top: auto; bottom: calc(100% + 5px); }
+.player-tuning-options { padding: 4px; display: grid; gap: 3px }
+.player-tuning-options button { background: transparent; min-width: 85px; padding: 3px 8px; border-radius: 4px }
+.player-tuning-options button:hover, .player-tuning-options button:focus-visible { background: #633375 }
+.riff-tuner-headstock [role="button"] { cursor: pointer }
+.riff-tuner-headstock [aria-disabled="true"] { cursor: default }
+.riff-tuner-headstock [role="button"]:focus-visible .tuning-lesson-string-ring { stroke: #efa9ff }

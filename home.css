@@ -1,0 +1,137 @@
+@font-face {
+  font-family: "Faster One";
+  src: url("assets/fonts/faster-one.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Encode Sans Semi Expanded";
+  src: url("assets/fonts/encode-sans-semi-expanded-700.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+:is(#home, #aprender) {
+  --header: clamp(62px, 9.3vh, 100px);
+  --edge: clamp(20px, 3.65vw, 72px);
+}
+#home {
+  --background-fade: 1;
+  --background-zoom: 1;
+  min-height: 100svh;
+  background: #100e13;
+  color: #fff;
+  overflow-x: clip;
+  overflow-anchor: none;
+}
+.riff-masthead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: var(--header);
+  padding-inline: var(--edge);
+  justify-content: start;
+  gap: clamp(28px, 5.1vw, 100px);
+  background: rgb(23 24 25 / 93%);
+  backdrop-filter: blur(8px);
+}
+.riff-masthead .brand { gap: clamp(16px, 1.2vw, 23px); font: 400 clamp(28px, 2.15vw, 43px)/1 "Faster One", sans-serif }
+.riff-masthead .brand img { width: clamp(28px, 2.2vw, 42px); height: auto }
+.riff-masthead nav {
+  font: 500 clamp(14px, 1.06vw, 21px)/normal "Encode Sans Semi Expanded", system-ui, sans-serif;
+  gap: clamp(16px, 2.65vw, 52px);
+}
+.riff-masthead nav a { transition: color 150ms ease, text-shadow 150ms ease }
+.riff-masthead nav a:is(:hover, :focus-visible) { color: #ecd0ff; text-shadow: 0 0 12px #dc79ff85 }
+.riff-hero {
+  position: relative;
+  min-height: calc(100svh - var(--header));
+  display: grid;
+  align-items: center;
+}
+.riff-hero-background {
+  position: fixed;
+  z-index: 0;
+  inset: calc(var(--header) - 10px) -10px -10px;
+  opacity: var(--background-fade);
+  transform: scale(var(--background-zoom));
+  pointer-events: none;
+  filter: blur(5px);
+  background: linear-gradient(90deg, #09060ca3, #100a1658 55%, #08050b74),
+    url("assets/home-fundo.webp") center / cover no-repeat;
+}
+.riff-hero-content {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  align-items: center;
+  padding-inline: var(--edge);
+}
+.riff-hero-copy { position: relative; z-index: 2; animation: riff-home-enter 600ms cubic-bezier(.2,.75,.25,1) both }
+.riff-hero h1 {
+  font: 700 clamp(44px, 5.42vw, 106px)/.98 "Encode Sans Semi Expanded", system-ui, sans-serif;
+  letter-spacing: -.046em;
+  margin: 0;
+}
+.riff-hero h1 em {
+  font-style: normal;
+  background: linear-gradient(95deg, #fb54f4, #a316eb 95%);
+  background-clip: text;
+  color: transparent;
+}
+.riff-hero-copy p {
+  max-width: 53ch;
+  font-size: clamp(15px, 1.18vw, 23px);
+  line-height: 1.7;
+  margin: clamp(14px, 1.5vw, 26px) 0 clamp(18px, 2vw, 35px);
+}
+.riff-hero-actions { display: flex; flex-wrap: wrap; gap: clamp(10px, 1.05vw, 20px) }
+.riff-hero-actions a {
+  display: inline-grid;
+  place-items: center;
+  min-height: clamp(48px, 3.95vw, 76px);
+  min-width: clamp(140px, 13vw, 250px);
+  padding-inline: 14px;
+  border-radius: 9px;
+  font: 600 clamp(15px, 1.14vw, 22px) "Encode Sans Semi Expanded", sans-serif;
+  transition: box-shadow .2s, transform .2s, background-color .2s;
+}
+.riff-hero-actions a:hover { transform: translateY(-3px); box-shadow: 0 8px 25px #d22aff50 }
+.riff-hero-primary { color: #100515; -webkit-text-stroke: .3px currentColor; background: linear-gradient(100deg, #f35bf9, #a72af1) }
+.riff-hero-secondary { background: #3a393c }
+.riff-hero-secondary:hover { background: #4f4656 }
+.riff-hero-guitar { position: relative; height: min(69svh, 720px); min-height: 0; animation: riff-home-enter 750ms 80ms cubic-bezier(.2,.75,.25,1) both }
+@keyframes riff-home-enter {
+  from { opacity: 0; translate: 0 12px }
+  to { opacity: 1; translate: 0 0 }
+}
+.riff-hero-guitar canvas, .riff-guitar-fallback { display: block; width: 100%; height: 100% }
+.riff-guitar-fallback { position: absolute; inset: 0; object-fit: contain; pointer-events: none; transform: rotate(-5deg) scale(1.19) }
+.riff-hero-guitar canvas {
+  position: absolute;
+  inset: -29% -12%;
+  width: 124%;
+  height: 158%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.riff-hero-guitar canvas:active { cursor: grabbing }
+.riff-hero-guitar.is-ready .riff-guitar-fallback { visibility: hidden }
+.riff-transition-test { position: relative; z-index: 2; min-height: 105svh; padding: clamp(24px, 5vh, 52px) var(--edge) 60px; }
+.riff-transition-test h2, #aprender .learn-progress h1 { font: 600 clamp(35px, 5vw, 78px)/1.05 Kanit, sans-serif; margin: 0 0 12px }
+.riff-transition-test h3 { font: 500 clamp(22px, 3vw, 36px)/1.15 Kanit, sans-serif; margin: 30px 0 8px }
+.riff-transition-test p { color: #c9c2d0; max-width: 65ch; margin: 0 0 1em; line-height: 1.6 }
+@media (max-width: 740px) {
+  .riff-hero-content { grid-template-columns: minmax(0, 1fr); align-content: center }
+  .riff-hero h1 { font-size: clamp(37px, 8.4vw, 53px) }
+  .riff-hero-copy p { line-height: 1.45 }
+  .riff-hero-guitar { height: clamp(155px, 39svh, 320px); margin-top: 4px }
+}
+@media (max-width: 740px) and (max-height: 560px) {
+  .riff-hero-guitar { height: 135px }
+  .riff-hero-copy p { margin-block: 8px 12px }
+}
+@media (prefers-reduced-motion: reduce) {
+  .riff-hero-background { transform: none }
+  .riff-hero-actions a, .riff-masthead nav a { transition: none }
+  .riff-hero-copy, .riff-hero-guitar { animation: none }
+}

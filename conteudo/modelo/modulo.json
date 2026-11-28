@@ -1,0 +1,46 @@
+{
+  "aulas": [
+    {
+      "id": "aula-teste1",
+      "titulo": "Aula teste",
+      "tituloNoPlayer": "Passo a passo",
+      "descricao": "Entenda as linhas da tab e toque as primeiras notas.",
+      "minutos": 5,
+      "etapas": [
+        {
+          "id": "ler-a-tab", "titulo": "Como ler a tab",
+          "partes": [
+            {"id":"braco","texto":"Olhe para o braço da guitarra nesta posição. As cordas aparecem na mesma ordem que na tab."},
+            {"id":"linhas","texto":"A linha indica a corda. O número indica a casa que você deve pressionar.","demonstracao":{"corda":6,"casa":0}},
+            {"id":"zero","texto":"O número 0 indica corda solta. Toque a corda sem apertar nenhuma casa.","demonstracao":{"corda":6,"casa":0}}
+          ]
+        },
+        {
+          "id":"cordas-soltas","titulo":"Cordas soltas","texto":"Toque a corda destacada.","modo":"nota-por-nota","bpm":60,
+          "compassos":[[[0,6,0],[1,5,0],[2,4,0],[3,3,0]],[[0,2,0],[1,1,0]]]
+        },
+        {
+          "id":"sem-pausa","titulo":"Sem pausa","texto":"Toque a corda mais grossa.","modo":"corrido","bpm":60,
+          "compassos":[[[0,6,0],[1,6,0],[2,6,0],[3,6,0]],[[0,6,0],[1,6,0],[2,6,0],[3,6,0]]]
+        }
+      ]
+    },
+    {
+      "id":"cordas","titulo":"Cordas","emBreve":false,
+      "etapas":[
+        {"id":"conhecendo","titulo":"Conhecendo as cordas","minutos":1},
+        {"id":"tocando","titulo":"Tocando as cordas","minutos":2,"texto":"Tocando todas as cordas soltas, uma por uma.","exemplo":"0–0–0–0 nas cordas soltas"},
+        {"id":"exercicio","titulo":"Pequeno exercício","minutos":2,"exemplo":"0–0–0–0 nas cordas soltas"}
+      ]
+    },
+    {
+      "id":"casas","titulo":"Casas","emBreve":false,
+      "etapas":[
+        {"id":"uma-corda","titulo":"Uma corda","minutos":2,"exemplo":"1–2–3–4 nas primeiras casas"},
+        {"id":"seis-cordas","titulo":"Todas as cordas","minutos":4,"exemplo":"1–2–3–4 nas seis cordas"}
+      ]
+    },
+    {"id":"exercicio-1234","titulo":"Exercício 1–2–3–4","emBreve":true,"exemplo":"1–2–3–4 nas primeiras casas"},
+    {"id":"musica-1","titulo":"Música 1","emBreve":true}
+  ]
+}

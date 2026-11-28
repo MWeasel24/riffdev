@@ -1,0 +1,1359 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+const viewport = $('viewport');
+const highway = viewport.closest('.highway');
+const score = $('score');
+const beatsPerBar = 4;
+const state = {
+  track: 0, beat: 0, speed: 100, playing: false,
+  a: null, b: null, repeat: false, metro: false
+};
+const mixLevels = new Map();
+let audio;
+let frame;
+let previousTime;
+let metroBeat;
+let metroFlash;
+let selection;
+let drag;
+let panelButton;
+let lastSynthBeat = -Infinity;
+const soundingVoices = new Set();
+const transportHistory = [];
+let assessmentGeneration = 0;
+
+function transportPosition(at = audio?.currentTime ?? 0) {
+  const entry = [...transportHistory].reverse().find(item => item.audioTime <= at) ?? transportHistory[0];
+  if (!entry) return { time: seconds(state.beat), playing: state.playing, generation: assessmentGeneration };
+  let elapsed = entry.playing ? Math.max(0, at - entry.audioTime) : 0;
+  let time = entry.time;
+  if (time < 0) {
+    const preparation = Math.min(-time, elapsed);
+    time += preparation;
+    elapsed -= preparation;
+  }
+  time += elapsed * entry.rate;
+  return { time, playing: entry.playing, generation: entry.generation };
+}
+
+function captureTransport() {
+  transportHistory.push({
+    audioTime: audio?.currentTime ?? 0, time: seconds(state.beat),
+    playing: state.playing, rate: state.speed / 100, generation: assessmentGeneration
+  });
+  if (transportHistory.length > 64) transportHistory.shift();
+}
+
+function syncTransport() {
+  if (state.playing && audio && transportHistory.length) state.beat = beatFromSeconds(transportPosition().time);
+}
+
+let introTabChart;
+const idleChart = readingTabChart();
+const song = () => introTabChart ?? (aula.active ? aula.chart : idleChart);
+const track = () => song().tracks[state.track];
+const end = () => track().bars.length * beatsPerBar;
+function seconds(beat) {
+  if (!song().timeline || beat < 0) return beat * 60 / song().bpm;
+  const bar = Math.min(Math.floor(beat / 4), song().timeline.length - 1);
+  return song().timeline.slice(0, bar).reduce((sum, item) => sum + item.seconds, 0) +
+    (beat / 4 - bar) * song().timeline[bar].seconds;
+}
+function beatFromSeconds(time) {
+  if (!song().timeline || time < 0) return time * song().bpm / 60;
+  let remaining = time;
+  for (let bar = 0; bar < song().timeline.length; bar++) {
+    if (remaining <= song().timeline[bar].seconds) return bar * 4 + remaining / song().timeline[bar].seconds * 4;
+    remaining -= song().timeline[bar].seconds;
+  }
+  return end();
+}
+const beatRate = () => song().timeline && state.beat >= 0 ?
+  4 / song().timeline[Math.min(Math.floor(state.beat / 4), track().bars.length - 1)].seconds :
+  song().bpm / 60;
+const range = () => [state.a ?? 0, state.b ?? end()];
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const measureWidth = () => score.querySelector('.measure').getBoundingClientRect().width;
+const leadWidth = () => score.firstElementChild.getBoundingClientRect().width;
+const noteInset = () => parseFloat(getComputedStyle(score.querySelector('.measure')).marginRight);
+const cursorX = () => viewport.clientWidth * Number($('cursor-position').value) / 100;
+const visualBeat = () => beatFromSeconds(seconds(state.beat) - Number($('delay').value) / 1000 * state.speed / 100);
+function beatX(beat) {
+  const width = measureWidth();
+  const inset = noteInset();
+  if (beat < 0) return leadWidth() + inset + beat * width / beatsPerBar;
+  const index = Math.min(Math.floor(beat / beatsPerBar), track().bars.length - 1);
+  const phase = beat - index * beatsPerBar;
+  const gapStart = Math.min(3.99, Math.max(3.8, ...track().bars[index].notes.map(n => n.beat)));
+  const extra = phase > gapStart ? inset * (phase - gapStart) / (4 - gapStart) : 0;
+  return leadWidth() + index * (width + inset) + inset + phase * width / beatsPerBar + extra;
+}
+const introBeats = () => guidedAulaScreen()?.contagem ?? 2 * song().bpm / 60;
+const timeLabel = value => {
+  const rounded = value < 0 ? Math.ceil(Math.abs(value) - .001) : Math.floor(value + .001);
+  return (value < -.001 ? '−' : '') + Math.floor(rounded / 60) + ':' + String(rounded % 60).padStart(2, '0');
+};
+
+function node(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function icon(name) {
+  const img = node('img');
+  img.src = 'assets/' + name + '.svg';
+  img.alt = '';
+  img.draggable = false;
+  return img;
+}
+
+function options(select, items) {
+  select.replaceChildren(...items.map((label, index) => new Option(label, index)));
+}
+
+function setFill(slider) {
+  const fill = 100 * (slider.value - slider.min) / (slider.max - slider.min);
+  slider.style.setProperty('--fill', fill + '%');
+}
+
+const markings = {
+  hammer: ['h', 'Hammer-on'], pull: ['p', 'Pull-off'], slide: ['s', 'Slide'],
+  bend: ['full', 'Bend de um tom'], half: ['½', 'Bend de meio tom'],
+  tap: ['T', 'Tapping'], natural: ['N.H', 'Harmônico natural'],
+  pinch: ['P.H', 'Pinch harmonic'], whammy: ['', 'Alavanca'],
+  vibrato: ['', 'Vibrato'], tremolo: ['', 'Tremolo'], tie: ['', 'Ligadura']
+};
+const waves = {
+  vibrato: 'M0 6q4 -7 8 0t8 0 8 0 8 0 8 0 8 0',
+  tremolo: 'M0 6l3 -5 3 10 3 -10 3 10 3 -10 3 10 3 -10 3 10 3 -10 3 10 3 -10 3 10 3 -10 3 10 3 -5',
+  whammy: 'M0 3l11 8 10 -8 10 8 12 -5'
+};
+
+function drawNote(data, next) {
+  const element = node('span', ['note', data.technique].filter(Boolean).join(' '));
+  element.style.setProperty('--x', xPosition(data.beat) + '%');
+  element.style.setProperty('--string', data.string);
+  element.style.setProperty('--string-color', stringColors[data.string]);
+  if (next) {
+    element.style.setProperty('--span', 'max(.35em, calc(var(--measure) * ' +
+      (next.beat - data.beat) / beatsPerBar + ' - 1em))');
+  }
+  const [symbol, description] = markings[data.technique] ?? [];
+  const label = (data.fret === 'X' ? 'Nota abafada' : 'Casa ' + data.fret) +
+    ', corda ' + (data.string + 1) + (description ? ', ' + description : '');
+  if (description) element.title = description;
+  const number = node('span', 'fret', data.fret);
+  number.setAttribute('aria-hidden', 'true');
+  const accessible = node('span', 'sr-only note-label', label);
+  accessible.dataset.label = label;
+  element.append(number, accessible);
+  if (symbol) {
+    const mark = node('span', 'tech', symbol);
+    mark.setAttribute('aria-hidden', 'true');
+    element.append(mark);
+  }
+  if (['hammer', 'pull', 'slide', 'bend', 'half', 'tie'].includes(data.technique)) element.append(node('span', 'arc'));
+  if (waves[data.technique]) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 48 12');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.classList.add('wave');
+    svg.innerHTML = '<path d="' + waves[data.technique] + '" fill="none" stroke="currentColor"/>';
+    element.append(svg);
+  }
+  return element;
+}
+
+function xPosition(beat) {
+  return beat / beatsPerBar * 100;
+}
+
+function drawLanes(staff, tuning) {
+  tuning.forEach((_, string) => {
+    const lane = node('span', 'lane');
+    lane.style.setProperty('--string', string);
+    staff.append(lane);
+  });
+}
+
+function drawScore() {
+  const current = track();
+  $('strings').replaceChildren(...current.tuning.map((pitch, index) => {
+    const lane = node('div', 'string');
+    lane.style.setProperty('--string', index);
+    const badge = node('span', '', pitch);
+    badge.style.setProperty('--string-color', stringRings[index]);
+    badge.setAttribute('aria-label', 'Corda ' + (index + 1) + ', ' + pitch);
+    lane.append(badge);
+    return lane;
+  }));
+  const meter = node('span', 'string-meter', current.bars[0].meter || '4/4');
+  $('strings').prepend(meter);
+  const measures = current.bars.map((bar, index) => {
+    const measure = node('div', 'measure');
+    const number = node('span', 'measure-number', index + 1);
+    measure.append(number);
+    if (bar.label) measure.append(node('span', 'section-label', bar.label));
+    drawLanes(measure, current.tuning);
+    for (const bounds of bar.mutes ?? (bar.mute ? [bar.mute] : [])) {
+      const mute = node('span', 'palm', 'P.M.');
+      mute.title = 'Palm mute';
+      mute.style.setProperty('--x', xPosition(bounds[0]) + '%');
+      mute.style.setProperty('--length', xPosition(bounds[1]) + '%');
+      measure.append(mute);
+    }
+    const chordNames = new Set();
+    for (const data of bar.notes) {
+      const next = bar.notes.find(note => note.string === data.string && note.beat > data.beat);
+      measure.append(drawNote(data, next));
+      if (data.chord && !chordNames.has(data.beat)) {
+        chordNames.add(data.beat);
+        const label = node('span', 'chord-name', data.chord);
+        label.style.setProperty('--x', xPosition(data.beat) + '%');
+        measure.append(label);
+      }
+    }
+    return measure;
+  });
+  selection = node('div');
+  selection.id = 'selection';
+  selection.hidden = true;
+  const lead = node('div', 'score-edge lead-in');
+  const tail = node('div', 'score-edge tail');
+  for (const edge of [lead, tail]) {
+    edge.setAttribute('aria-hidden', 'true');
+    drawLanes(edge, current.tuning);
+  }
+  score.replaceChildren(lead, ...measures, tail, selection);
+  buildAssessment();
+  applyNoteSettings();
+  resizeScore();
+}
+
+function applyNoteSettings() {
+  const feedback = $('feedback').value === 'simple';
+  score.classList.toggle('show-feedback', feedback);
+  score.classList.toggle('colored', $('color').checked);
+  score.classList.toggle('hide-chords', !$('chords').checked);
+  score.querySelectorAll('.note-label').forEach(label => {
+    const noteElement = label.parentElement;
+    const verdict = noteElement.classList.contains('correct') ? ', acerto' :
+      noteElement.classList.contains('error') ? ', erro' : '';
+    label.textContent = label.dataset.label + (feedback ? verdict : '');
+  });
+}
+
+function drawMix() {
+  const entries = song().tracks.map(item => [item,item.name]);
+  entries.push(['metro','Metrônomo']);
+  $('mix').replaceChildren(...entries.map(([key, label]) => {
+    const row = node('label', '', label);
+    const controls = node('span', 'slider mix-row');
+    const slider = node('input');
+    slider.type = 'range';
+    slider.min = 0;
+    slider.max = 100;
+    slider.value = mixLevels.get(key) ?? (key === 'metro' ? 70 : 100);
+    const output = node('output', '', slider.value + '%');
+    slider.addEventListener('input', () => {
+      mixLevels.set(key, Number(slider.value));
+      output.value = slider.value + '%';
+      setFill(slider);
+    });
+    controls.append(icon('volume'), slider, output);
+    row.append(controls);
+    setFill(slider);
+    return row;
+  }));
+}
+
+function setTrack() {
+  stop();
+  state.a = state.b = null;
+  state.beat = -introBeats();
+  $('progress').max = seconds(end());
+  $('duration').textContent = timeLabel(seconds(end()));
+  drawScore();
+  drawMix();
+  updateSpeed();
+  updatePosition(true);
+}
+
+function resizeScore() {
+  if (!selection || !viewport.clientWidth) return;
+  updatePosition(true);
+}
+
+function updateSelection() {
+  const [a, b] = range();
+  selection.hidden = !drag?.moved && state.a === null && state.b === null;
+  const bounds = drag?.moved ? dragRange() : [a, b];
+  selection.style.left = beatX(bounds[0]) + 'px';
+  selection.style.width = (beatX(bounds[1]) - beatX(bounds[0])) + 'px';
+
+}
+
+function drawPlayhead() {
+  $('playhead').hidden = false;
+  $('playhead').style.transform = 'translateX(' + cursorX() + 'px)';
+}
+
+function updatePosition(follow = false) {
+  if (!viewport.clientWidth) return;
+  const x = beatX(visualBeat());
+  if (follow) viewport.scrollLeft = x - cursorX();
+  drawPlayhead();
+  updateAulaProgress();
+  $('progress').value = seconds(state.beat);
+  $('elapsed').textContent = timeLabel(seconds(state.beat));
+  const bar = clamp(Math.floor(state.beat / 4), 0, track().bars.length - 1);
+  $('strings').querySelector('.string-meter').textContent = track().bars[bar].meter || '4/4';
+  setFill($('progress'));
+  updateSelection();
+}
+
+function seek(beat) {
+  const [a, b] = range();
+  const lower = state.a === null && state.b === null ? -introBeats() : a;
+  state.beat = clamp(beat, lower, b);
+  resetAssessment();
+  captureTransport();
+  silenceReference();
+  lastSynthBeat = state.beat - .001;
+  metroBeat = undefined;
+  updatePosition(true);
+}
+
+function mark(a, b) {
+  state.a = a;
+  state.b = b;
+  if (aula.content?.free && aulaWait()) seekGuidedAulaTime(state.beat);
+  else seek(state.beat);
+  const [start, finish] = range();
+  $('announcement').textContent = a === null && b === null ? 'Seleção limpa. Música inteira.' :
+    'Trecho de ' + timeLabel(seconds(start)) + ' até ' + timeLabel(seconds(finish)) + '.';
+}
+
+function updateSpeed() {
+  $('speed').value = state.speed;
+  $('percent').value = state.speed + '%';
+  const tempo = song().timeline?.[Math.max(0, Math.min(Math.floor(state.beat / 4), track().bars.length - 1))]?.bpm ?? song().bpm;
+  $('bpm').textContent = Math.round(tempo * state.speed / 100) + ' BPM';
+  setFill($('speed'));
+  highway.style.setProperty('--intro-beats', Math.max(1, introBeats()));
+  updatePosition(true);
+  captureTransport();
+}
+
+function setPlayButton() {
+  const playing = state.playing || (aulaWait() && aula.running);
+  $('play').replaceChildren(icon(playing ? 'pause' : 'play'));
+  $('play').setAttribute('aria-label', playing ? 'Pausar' : 'Reproduzir');
+  if (aula.content?.free) {
+    $('aula-compact-play').replaceChildren(icon(playing ? 'pause' : 'play'));
+    $('aula-compact-play').setAttribute('aria-label',playing ? 'Pausar' : 'Reproduzir');
+  }
+}
+
+function stop() {
+  syncTransport();
+  state.playing = false;
+  captureTransport();
+  cancelAnimationFrame(frame);
+  setPlayButton();
+  silenceReference();
+}
+
+function clickBeat(beat, accent = beat % beatsPerBar === 0) {
+  if (!state.metro || beat < 0 || beat === metroBeat) return;
+  metroBeat = beat;
+  $('metro').classList.add('beat');
+  $('metro').classList.toggle('downbeat', accent);
+  clearTimeout(metroFlash);
+  metroFlash = setTimeout(() => $('metro').classList.remove('beat', 'downbeat'), accent ? 155 : 75);
+  const volume = mixLevels.get('metro') ?? 70;
+  if (!audio || audio.state !== 'running' || volume === 0) return;
+  const time = audio.currentTime;
+  const tone = audio.createOscillator();
+  const envelope = audio.createGain();
+  tone.frequency.value = accent ? 1260 : 820;
+  envelope.gain.setValueAtTime(volume / 100 * .19, time);
+  envelope.gain.exponentialRampToValueAtTime(.001, time + .045);
+  tone.connect(envelope).connect(audio.destination);
+  tone.start(time);
+  tone.stop(time + .05);
+}
+
+function clickAtPosition() {
+  if (!song().timeline || state.beat < 0) return clickBeat(Math.floor(state.beat));
+  const bar = Math.min(Math.floor(state.beat / 4), track().bars.length - 1);
+  const quarters = song().timeline[bar].quarters;
+  const quarter = Math.floor((state.beat / 4 - bar) * quarters);
+  clickBeat(bar * 64 + quarter, quarter === 0);
+  $('bpm').textContent = Math.round(song().timeline[bar].bpm * state.speed / 100) + ' BPM';
+}
+
+function tick(now) {
+  if (!state.playing) return;
+  const [a, b] = range();
+  const wallTime = (now - previousTime) / 1000;
+  previousTime = now;
+  const currentTime = seconds(state.beat);
+  const nextTime = currentTime < 0 ? currentTime + wallTime : currentTime + wallTime * state.speed / 100;
+  state.beat = beatFromSeconds(audio ? transportPosition().time :
+    currentTime < 0 && nextTime > 0 ? nextTime * state.speed / 100 : nextTime);
+  if (state.beat >= b) {
+    if (!state.repeat) {
+      state.beat = b;
+      state.playing = false;
+      captureTransport();
+      cancelAnimationFrame(frame);
+      setPlayButton();
+      silenceReference();
+      updatePosition(true);
+      showGuidedAulaResult();
+      return;
+    }
+    state.beat = aula.content?.free && state.a === null && state.b === null ? -introBeats() :
+      a + (state.beat - b) % (b - a);
+    resetAssessment();
+    captureTransport();
+    silenceReference();
+    lastSynthBeat = a - .001;
+    metroBeat = undefined;
+  }
+  clickAtPosition();
+  playReference();
+  updatePosition(true);
+  frame = requestAnimationFrame(tick);
+}
+
+function togglePlayback() {
+  if (calibration) cancelCalibration('Calibração interrompida.');
+  if (state.playing) return stop();
+  const [a, b] = range();
+  if (state.beat >= b) seek(state.a === null && state.b === null ? -introBeats() : a);
+  state.playing = true;
+  if (guidedAulaScreen()?.contagem) {
+    $('aula-guided-result').hidden = true;
+    aula.scored = Boolean(input);
+  }
+  try {
+    const Audio = window.AudioContext ?? window.webkitAudioContext;
+    audio ??= new Audio();
+    audio.resume().catch(() => {});
+  } catch { $('announcement').textContent = 'Áudio de referência indisponível.'; }
+  lastSynthBeat = state.beat - .001;
+  previousTime = performance.now();
+  captureTransport();
+  metroBeat = undefined;
+  setPlayButton();
+  clickAtPosition();
+  updatePosition(true);
+  playReference();
+  frame = requestAnimationFrame(tick);
+}
+
+function silenceReference() {
+  for (const voice of soundingVoices) {
+    try { voice.stop(); } catch {}
+  }
+  soundingVoices.clear();
+}
+
+function playReference() {
+  if (guidedAulaScreen()?.contagem || !audio || audio.state !== 'running' || state.beat < 0) return;
+  const start = lastSynthBeat;
+  lastSynthBeat = state.beat;
+  const volume = (mixLevels.get(track()) ?? 100) / 100;
+  for (const event of assessment) {
+    if (event.start <= start || event.start > state.beat || event.continuation) continue;
+    for (const n of event.group) {
+      if (!Number.isInteger(n.fret) || !volume) continue;
+      const midi = n.soundingMidi ?? track().midi[n.string] +
+        (n.harmonic ? 12 * Math.log2(n.harmonic) : n.fret);
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const now = audio.currentTime;
+      const remaining = Math.max(.045, (seconds(Math.min(end(), event.start + (n.length ?? .65))) -
+        seconds(event.start)) * 100 / state.speed);
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), now);
+      if (n.shift) oscillator.frequency.exponentialRampToValueAtTime(440 * 2 ** ((midi + n.shift - 69) / 12), now + remaining * .7);
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(volume * .075 / Math.sqrt(event.group.length), now + .005);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + remaining);
+      oscillator.connect(gain).connect(audio.destination);
+      soundingVoices.add(oscillator);
+      oscillator.onended = () => { soundingVoices.delete(oscillator); gain.disconnect(); oscillator.disconnect(); };
+      oscillator.start(now);
+      oscillator.stop(now + remaining + .01);
+    }
+  }
+}
+
+function togglePressed(button, pressed) {
+  button.setAttribute('aria-pressed', String(pressed));
+}
+
+function closePanel(restoreFocus = false) {
+  if (!panelButton) return;
+  if (panelButton.dataset.panel === 'tuner') {
+    clearTunerConfirmation();
+  }
+  $(panelButton.dataset.panel).hidden = true;
+  panelButton.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) panelButton.focus();
+  panelButton = undefined;
+}
+
+function togglePanel(button) {
+  const alreadyOpen = panelButton === button;
+  closePanel();
+  if (alreadyOpen) return;
+  panelButton = button;
+  button.setAttribute('aria-expanded', 'true');
+  const panel = $(button.dataset.panel);
+  panel.hidden = false;
+  alignPanel();
+}
+
+function alignPanel() {
+  if (!panelButton) return;
+  const panel = $(panelButton.dataset.panel);
+  const center = panelButton.getBoundingClientRect().left + panelButton.offsetWidth / 2;
+  const left = clamp(center - panel.offsetWidth / 2, 14, innerWidth - panel.offsetWidth - 14);
+  panel.style.right = innerWidth - left - panel.offsetWidth + 'px';
+}
+
+let routeRequest = 0;
+async function route() {
+  const request = ++routeRequest;
+  const hash = location.hash;
+  const tuner = hash === '#praticar/afinador';
+  const freePractice = hash === '#praticar' || tuner;
+  const learning = /^#aprender(?:\/|$)/.test(hash);
+  const contentRoute = /^#aula\/([a-z0-9-]+)\/([a-z0-9-]+)(?:\/([a-z0-9-]+(?:\/[a-z0-9-]+)?))?$/.exec(hash);
+  let content;
+  if (contentRoute || freePractice) {
+    try {
+      content = freePractice ? await loadFreePractice() : await loadLearnLesson(contentRoute[1], contentRoute[2]);
+      if (content.lesson.interface === 'introducao') await import('./guitarra-intro.js');
+    } catch (error) {
+      if (request !== routeRequest || location.hash !== hash) return;
+      learnLoadError = error.message;
+      learnCatalogDirty = true;
+      location.replace('#aprender');
+      return;
+    }
+    if (request !== routeRequest || location.hash !== hash) return;
+  }
+  window.setGuitarIntro?.(null);
+  const inLearning = !$('aprender').hidden;
+  if (learning && inLearning) {
+    renderLearnPage(hash);
+    return;
+  }
+  $('aprender').hidden = !learning;
+  const headerParent = learning ? $('aprender') : $('home');
+  if ($('riff-masthead').parentElement !== headerParent) headerParent.prepend($('riff-masthead'));
+  if (learning) $('learn-link').setAttribute('aria-current', 'page');
+  else $('learn-link').removeAttribute('aria-current');
+  if (content?.lesson.interface === 'introducao') {
+    closeAula();
+    stop();
+    closePanel();
+    stopInput();
+    $('home').hidden = true;
+    const exit = '#aprender/' + content.module.id + '/' + content.lesson.id;
+    window.setGuitarIntro({ ...content, stage: contentRoute[3], exit });
+    return;
+  }
+  if (content) {
+    if (aula.active && aula.content?.lesson.key !== content?.lesson.key) closeAula();
+    aula.content = content;
+    const fallback = content.module ? '#aprender/' + content.module.id + '/' + content.lesson.id : '#';
+    $('aula-close').href = freePractice ? '#' : learnReturnHash !== '#aprender' ? learnReturnHash : fallback;
+    if (content && !freePractice) learnReturnHash = $('aula-close').getAttribute('href');
+    const index = freePractice ? (aula.active ? aula.screen : content.initial) :
+      Math.max(0,content.screens.findIndex(screen => screen.id === contentRoute[3]));
+    if (!aula.active) {
+      stop();
+      closePanel();
+      stopInput();
+      openAula(index);
+    } else if (aula.screen !== index) {
+      openAulaScreen(index);
+    }
+    if (tuner && $('tuner').hidden) document.querySelector('[data-panel="tuner"]').click();
+    return;
+  }
+  closeAula();
+  $('home').hidden = learning;
+  stop();
+  closePanel();
+  stopInput();
+  if (learning) renderLearnPage(hash);
+}
+
+const tunerPegs = [[51,218],[117,236],[181,254],[245,272],[307,290],[370,308]];
+let tuningMode = 'standard';
+let playerTunerView;
+let target = 5;
+let tuned = new Set();
+let tunerHeld = 0;
+let tunerLastTime = null;
+let tunerBadSince = null;
+let tunerWasGood = false;
+
+function activeTuning() {
+  return { standard, drop: dropD }[tuningMode];
+}
+
+function buildTunerHeadstock(container, id, selectString) {
+  const svg = $('riff-tuner-svg').content.querySelector('svg').cloneNode(true);
+  const clip = id + '-clip';
+  svg.querySelector('clipPath').id = clip;
+  svg.querySelector('[clip-path]').setAttribute('clip-path','url(#'+clip+')');
+  svg.setAttribute('viewBox','0 0 609 340');
+  svg.setAttribute('height','340');
+  if (selectString) {
+    svg.removeAttribute('role');
+    svg.setAttribute('aria-label','Cordas da guitarra');
+  }
+  const element = name => document.createElementNS(svg.namespaceURI,name);
+  const strings = tunerPegs.map(([x,y],index) => {
+    const paths = [...svg.querySelectorAll('path[data-string="' + index + '"]')];
+    const group = element('g');
+    const ring = element('circle');
+    ring.setAttribute('class','tuning-lesson-string-ring');
+    ring.setAttribute('cx',x);
+    ring.setAttribute('cy',y);
+    ring.setAttribute('r',19);
+    ring.style.setProperty('--string-color',stringColors[index]);
+    const label = element('text');
+    label.setAttribute('class','tuning-lesson-string-label');
+    label.setAttribute('x',x);
+    label.setAttribute('y',y+9);
+    if (selectString) {
+      group.setAttribute('role','button');
+      const choose = () => { if (activeTuning()) selectString(index); };
+      group.addEventListener('click',choose);
+      group.addEventListener('keydown',event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        choose();
+      });
+    }
+    group.append(ring,label);
+    svg.append(group);
+    return { group, ring, paths, label };
+  });
+  container.append(svg);
+  return strings;
+}
+
+function colorTunerString(paths,index,active,opacity=1) {
+  for (const path of paths) {
+    const attribute = path.hasAttribute('stroke-width') ? 'stroke' : 'fill';
+    path.style[attribute] = active ? stringColors[index] : '';
+    path.style.opacity = active ? String(opacity) : '';
+  }
+}
+
+function drawTunerDial(centsText,needle,pitchText,pitch,deviation) {
+  const angle = clamp(deviation ?? 0,-50,50) * Math.PI / 105;
+  needle.style.visibility = deviation === null ? 'hidden' : '';
+  needle.setAttribute('cx',110+100*Math.sin(angle));
+  needle.setAttribute('cy',116-100*Math.cos(angle));
+  centsText.textContent = deviation === null ? '—' : String(deviation).replace('-','−') + ' C';
+  pitchText.textContent = pitch ?? '—';
+}
+
+function initPlayerTuner() {
+  const panel = document.querySelector('#guitar-tuning-lesson .tuning-lesson-panel').cloneNode(true);
+  panel.setAttribute('aria-label','Visor do afinador');
+  panel.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+  const headstock = panel.lastElementChild;
+  headstock.className = 'riff-tuner-headstock';
+  headstock.removeAttribute('aria-hidden');
+  const selector = panel.querySelector('details');
+  const summary = selector.querySelector('summary');
+  const menu = selector.querySelector('.tuning-lesson-standard-info');
+  menu.classList.add('player-tuning-options');
+  const modes = [['standard','EADGBe'],['drop','DADGBe'],['free','Livre']];
+  const setMode = (mode,label) => {
+    tuningMode = mode;
+    target = activeTuning() ? 5 : null;
+    tuned.clear();
+    clearTunerConfirmation();
+    showPitch(null,null);
+    drawHeadstock();
+    summary.replaceChildren(document.createTextNode(label));
+    summary.insertAdjacentHTML('beforeend',learnRowChevron('down'));
+    selector.open = false;
+  };
+  menu.replaceChildren(...modes.map(([mode,label]) => {
+    const button = node('button','',label);
+    button.type = 'button';
+    button.onclick = () => { setMode(mode,label); summary.focus(); };
+    return button;
+  }));
+  const strings = buildTunerHeadstock(headstock,'riff-player-tuner',index => {
+    if (target === index && !tuned.has(index)) return;
+    target = index;
+    clearTunerConfirmation();
+    tuned.delete(index);
+    showPitch(null,null);
+    drawHeadstock();
+  });
+  $('tuner').append(panel);
+  playerTunerView = {
+    cents: panel.querySelector('.riff-tuner-cents'),
+    needle: panel.querySelector('.riff-tuner-needle'),
+    note: panel.querySelector('.riff-tuner-note'),
+    fill: panel.querySelector('.riff-tuner-fill'),
+    strings
+  };
+  setMode('standard','EADGBe');
+}
+
+function drawHeadstock() {
+  const tuning = activeTuning();
+  playerTunerView.strings.forEach(({group,ring,paths,label},index) => {
+    label.textContent = tuning?.[index] ?? standard[index];
+    group.setAttribute('tabindex',tuning ? '0' : '-1');
+    group.setAttribute('aria-disabled',String(!tuning));
+    group.setAttribute('aria-label','Corda '+(index+1)+', '+label.textContent+(tuned.has(index) ? ', afinada' : ''));
+    group.setAttribute('aria-pressed',String(index === target));
+    ring.classList.toggle('is-tuned',tuned.has(index));
+    colorTunerString(paths,index,index === target);
+  });
+}
+
+function showPitch(pitch,deviation) {
+  const {cents,needle,note} = playerTunerView;
+  drawTunerDial(cents,needle,note,activeTuning()?.[target] ?? pitch,deviation);
+}
+
+function confirmString() {
+  tuned.add(target);
+  const completed = target + 1;
+  target = target > 0 ? target - 1 : null;
+  clearTunerConfirmation();
+  drawHeadstock();
+  $('announcement').textContent = 'Corda ' + completed + ' afinada.' +
+    (target === null ? '' : ' Próxima corda ' + (target + 1) + '.');
+}
+
+function beatAt(clientX) {
+  const x = clientX - viewport.getBoundingClientRect().left + viewport.scrollLeft;
+  let low = 0;
+  let high = end();
+  for (let i = 0; i < 24; i++) {
+    const middle = (low + high) / 2;
+    if (beatX(middle) < x) low = middle;
+    else high = middle;
+  }
+  return (low + high) / 2;
+}
+
+function dragRange() {
+  const first = Math.min(drag.start, drag.finish);
+  const last = Math.max(drag.start, drag.finish);
+  const a = clamp(Math.floor(first * 4) / 4,0,Math.max(0,end()-.25));
+  return [a, Math.min(end(),Math.max(a + .25, Math.ceil(last * 4) / 4))];
+}
+
+viewport.addEventListener('pointerdown', event => {
+  if (event.button !== 0 || event.pointerType === 'touch') return;
+  drag = { x: event.clientX, start: beatAt(event.clientX), finish: beatAt(event.clientX), moved: false };
+  viewport.setPointerCapture(event.pointerId);
+});
+viewport.addEventListener('pointermove', event => {
+  if (!drag) return;
+  if (Math.abs(event.clientX - drag.x) > 5) drag.moved = true;
+  drag.finish = beatAt(event.clientX);
+  if (drag.moved && (!aula.active || aula.content?.free)) updateSelection();
+});
+viewport.addEventListener('pointerup', event => {
+  if (!drag) return;
+  drag.finish = beatAt(event.clientX);
+  if (drag.moved && (!aula.active || aula.content?.free)) {
+    const [a, b] = dragRange();
+    drag = undefined;
+    mark(a, b);
+    if (aula.content?.free && aulaWait()) seekGuidedAulaTime(a);
+    else seek(a);
+  } else {
+    const beat = drag.finish;
+    drag = undefined;
+    const [a, b] = range();
+    if (!aula.content?.free && (beat < a || beat > b)) mark(null, null);
+    if (aula.content?.free && aulaWait()) seekGuidedAulaTime(beat);
+    else seek(beat);
+  }
+});
+viewport.addEventListener('pointercancel', () => {
+  drag = undefined;
+  updateSelection();
+});
+viewport.addEventListener('scroll', drawPlayhead, { passive: true });
+
+document.querySelectorAll('[data-icon]').forEach(button => {
+  const image = icon(button.dataset.icon);
+  button.append(image);
+  button.style.setProperty('--player-icon', 'url(' + image.getAttribute('src') + ')');
+});
+document.querySelectorAll('[data-panel]').forEach(button => {
+  button.setAttribute('aria-controls', button.dataset.panel);
+  button.addEventListener('click', () => togglePanel(button));
+});
+document.addEventListener('pointerdown', event => {
+  if (event.target.closest('.player')) {
+    if (!event.target.closest('[data-panel], .popover')) closePanel();
+    return;
+  }
+  closePanel();
+  const keepRangeWithin = aula.content?.free ? '#aula-tab, #aula-free-tools button' : '#viewport';
+  if (!event.target.closest(keepRangeWithin) && (state.a !== null || state.b !== null)) mark(null,null);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && panelButton) closePanel(true);
+});
+viewport.addEventListener('keydown', event => {
+  if (event.code !== 'Space') return;
+  event.preventDefault();
+  if (aula.active) {
+    if (!$('aula-player').hidden) $('play').click();
+  } else togglePlayback();
+});
+
+$('play').addEventListener('click', () => aulaWait() ? toggleAulaWait() : togglePlayback());
+$('repeat').addEventListener('click', () => {
+  state.repeat = !state.repeat;
+  togglePressed($('repeat'), state.repeat);
+});
+$('mic').addEventListener('click', () => {
+  if (input || inputPending) return stopInput();
+  if (aulaWait()) aula.heard = aula.attack = 0;
+  startInput();
+});
+$('metro').addEventListener('click', async () => {
+  state.metro = !state.metro;
+  togglePressed($('metro'), state.metro);
+  metroBeat = undefined;
+  if (!state.metro) {
+    $('metro').classList.remove('beat', 'downbeat');
+    return;
+  }
+  try {
+    const Audio = window.AudioContext ?? window.webkitAudioContext;
+    if (Audio) {
+      audio ??= new Audio();
+      await audio.resume();
+    }
+  } catch {
+    $('announcement').textContent = 'Som do metrônomo indisponível. Sinal visual ativo.';
+  }
+});
+$('preset').addEventListener('click', () => {
+  syncTransport();
+  const presets = [25, 50, 75, 100];
+  state.speed = guidedAulaScreen() ? presets.findLast(preset => preset < state.speed) ?? 100 :
+    presets.find(preset => preset > state.speed) ?? presets[0];
+  updateSpeed();
+});
+$('speed').addEventListener('input', () => {
+  syncTransport();
+  state.speed = Number($('speed').value);
+  updateSpeed();
+});
+$('progress').addEventListener('input', () => {
+  const value = Number($('progress').value);
+  if (aulaWait()) seekGuidedAulaTime(beatFromSeconds(value));
+  else seek(beatFromSeconds(value));
+});
+$('song').addEventListener('change',() => {
+  if (aula.content?.free) openAulaScreen(Number($('song').value));
+});
+$('track').addEventListener('change', () => {
+  state.track = Number($('track').value);
+  setTrack();
+});
+$('file').addEventListener('change', async () => {
+  const file = $('file').files[0];
+  const content = aula.content;
+  if (!file || !content?.free) return;
+  $('file-status').hidden = false;
+  $('file-status').textContent = 'Carregando ' + file.name + '…';
+  try {
+    const imported = importGuitarPro(new Uint8Array(await file.arrayBuffer()), file.name);
+    if (aula.content !== content) return;
+    const screens = content.screens;
+    screens.push({chart:imported,stageTitle:imported.title,text:'',mode:'continuous',fret:0});
+    options($('song'),screens.map(item=>item.stageTitle));
+    openAulaScreen(screens.length-1);
+    $('file-status').textContent = '';
+    $('file-status').hidden = true;
+  } catch (error) {
+    $('file-status').textContent = 'Não foi possível importar. ' + error.message;
+  }
+  $('file').value = '';
+});
+for (const id of ['feedback', 'color', 'chords']) $(id).addEventListener('change', applyNoteSettings);
+$('delay').addEventListener('input', () => {
+  $('delay-value').value = (Number($('delay').value) > 0 ? '+' : '') + $('delay').value + ' ms';
+  setFill($('delay'));
+  updatePosition(true);
+});
+$('cursor-position').addEventListener('input', () => {
+  $('cursor-position-value').value = $('cursor-position').value + '%';
+  setFill($('cursor-position'));
+  updatePosition(true);
+});
+$('smooth-scroll').addEventListener('change', () => {
+  highway.classList.toggle('smooth-scroll', $('smooth-scroll').checked);
+  updatePosition(true);
+});
+$('spacing').addEventListener('input', () => {
+  highway.style.setProperty('--highway-speed', Number($('spacing').value) / 100);
+  $('spacing-value').value = $('spacing').value + '%';
+  setFill($('spacing'));
+  resizeScore();
+});
+$('zoom').addEventListener('change', () => {
+  highway.style.setProperty('--zoom', Number($('zoom').value) / 100);
+  resizeScore();
+  $('announcement').textContent = 'Zoom da tablatura em ' + $('zoom').value + '%.';
+});
+initPlayerTuner();
+window.addEventListener('resize', () => {
+  resizeScore();
+  alignPanel();
+});
+window.addEventListener('hashchange', route);
+
+let input;
+let inputPending = false;
+let inputRequest = 0;
+let assessment = [];
+const attackClaims = new Map();
+
+const noteNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+
+function buildAssessment() {
+  const byBeat = new Map();
+  const rendered = [...score.querySelectorAll('.note')];
+  track().bars.flatMap((bar, index) => bar.notes.map(data => ({
+    ...data, start: index * beatsPerBar + data.beat
+  }))).forEach((data, index) => {
+    const group = byBeat.get(data.start) ?? [];
+    group.push({ ...data, element: rendered[index] });
+    byBeat.set(data.start, group);
+  });
+  assessment = [...byBeat.values()].sort((a, b) => a[0].start - b[0].start).map(group => {
+    const data = group[0];
+    const eligible = !data.continuation && data.technique !== 'whammy';
+    const midi = data.soundingMidi ?? track().midi[data.string] +
+      (data.harmonic ? 12 * Math.log2(data.harmonic) : Number(data.fret));
+    return { ...data, eligible, midi, group,
+      pitches: group.filter(n => Number.isInteger(n.fret)).map(n => n.soundingMidi ??
+        track().midi[n.string] + n.fret) };
+  });
+  let nextTime = null;
+  for (let index = assessment.length - 1; index >= 0; index--) {
+    const event = assessment[index];
+    event.time = seconds(event.start);
+    event.tailDuration = Math.max(0, seconds(Math.min(end(), event.start + (event.length ?? 0))) - event.time);
+    event.previousTime = index ? seconds(assessment[index - 1].start) : null;
+    event.nextTime = nextTime;
+    if (!event.continuation) nextTime = event.time;
+  }
+  resetAssessment();
+}
+
+function resetAssessment() {
+  assessmentGeneration++;
+  attackClaims.clear();
+  for (const event of assessment) {
+    event.result = null;
+    event.anchor = false;
+    event.evidence = 0;
+    event.wrongFrames = 0;
+    event.confirmAt = null;
+    for (const note of event.group) {
+      note.element.classList.remove('correct', 'error');
+      note.element.querySelector('.note-label').textContent = note.element.querySelector('.note-label').dataset.label;
+    }
+  }
+  configureInputAnalysis();
+}
+
+function showAssessment(event, result) {
+  event.result = result;
+  const lessonFeedback = aula.active && !aulaWait();
+  for (const note of event.group) {
+    note.element.classList.add(result);
+    const label = note.element.querySelector('.note-label');
+    if ($('feedback').value !== 'off') label.textContent = label.dataset.label + (result === 'correct' ? ', acerto' : ', erro');
+  }
+  if (lessonFeedback && result === 'correct' && !aula.content?.free) aula.model?.pluck();
+}
+
+function eventWindow(event, tolerance, rate, endTime) {
+  const start = event.time;
+  const early = event.previousTime !== null ? Math.min(tolerance, (start - event.previousTime) / rate * .7) : tolerance;
+  const late = event.nextTime !== null ? Math.min(tolerance, (event.nextTime - start) / rate * .7) : tolerance;
+  const tail = event.tailDuration;
+  return {
+    start, open: start - early * rate,
+    close: Math.min(endTime, event.nextTime ?? Infinity, start + tail + late * rate)
+  };
+}
+
+function assessSample(sample) {
+  const position = transportPosition(sample.time);
+  if (position.generation !== assessmentGeneration) return;
+  const rate = state.speed / 100;
+  const time = position.time - Number($('input-delay').value) / 1000 * rate;
+  const [a, b] = range();
+  const endTime = seconds(b);
+  const tolerance = Number($('timing-tolerance').value) / 1000;
+  const candidates = [];
+  for (let index = 0; index < assessment.length; index++) {
+    const event = assessment[index];
+    if (event.time > time + tolerance * rate) break;
+    if (!event.eligible || event.start < a || event.start >= b || event.result) continue;
+    const bounds = eventWindow(event, tolerance, rate, endTime);
+    const observation = event.group.length > 1 ? transportPosition(sample.chordTime) : position;
+    const observationTime = event.group.length > 1 ?
+      observation.time - Number($('input-delay').value) / 1000 * rate : time;
+    if (event.confirmAt !== null && sample.endTime >= event.confirmAt) {
+      showAssessment(event, 'correct');
+      continue;
+    }
+    if (observationTime > bounds.close + .035 * rate) {
+      if (event.wrongFrames >= 3 && event.evidence === 0) showAssessment(event, 'error');
+      continue;
+    }
+    if (!observation.playing || observation.generation !== assessmentGeneration ||
+      observationTime < bounds.open || observationTime > bounds.close) continue;
+    candidates.push({ event, bounds, time: observationTime });
+  }
+  if (!position.playing || !candidates.length) return;
+  const claimed = attackClaims.get(sample.attackId);
+  const matches = [];
+  for (const candidate of candidates) {
+    const { event, bounds } = candidate;
+    if (claimed && claimed !== event) continue;
+    let match = false;
+    let difference = Infinity;
+    if (event.group.length > 1) {
+      const chord = sample.chordMatches?.find(item => item.key === event.start);
+      const chordPosition = transportPosition(sample.chordTime);
+      const chordTime = chordPosition.time - Number($('input-delay').value) / 1000 * rate;
+      if (chord && chordTime >= bounds.open && chordTime <= bounds.close) match = chord.matches;
+    } else if (event.fret === 'X') {
+      match = sample.noiseAttack && !sample.pitch;
+    } else if (sample.pitch) {
+      difference = Math.abs(sample.pitch.midi - event.midi);
+      if (event.technique === 'pinch' && event.soundingMidi === undefined) {
+        const harmonic = Math.round(2 ** ((sample.pitch.midi - event.midi) / 12));
+        difference = harmonic >= 2 && harmonic <= 8 ?
+          Math.abs(sample.pitch.midi - event.midi - 12 * Math.log2(harmonic)) : Infinity;
+      }
+      if (event.shift) {
+        if (difference < .36) event.anchor = true;
+        match = event.anchor && Math.abs(sample.pitch.midi - event.midi - event.shift) < .36;
+      } else {
+        match = difference < (event.technique === 'vibrato' ? .47 : .36);
+      }
+    }
+    if (match) matches.push({
+      ...candidate,
+      score: Math.abs(candidate.time - bounds.start) / Math.max(.01, bounds.close - bounds.open) + Math.min(difference, 1) * .1
+    });
+  }
+  matches.sort((left, right) => left.score - right.score);
+  const best = matches[0];
+  if (best) {
+    const event = best.event;
+    attackClaims.set(sample.attackId, event);
+    event.evidence += event.group.length === 1 ? (sample.pitchEvidence ?? 1) : 1;
+    event.wrongFrames = 0;
+    if (event.evidence >= (event.fret === 'X' ? 1 : 2)) {
+      event.confirmAt ??= sample.endTime + .025;
+    }
+    return;
+  }
+  // Transições ambíguas não recebem erro. Uma altura estável precisa persistir.
+  if (sample.pitch?.confidence >= .88 && !claimed) {
+    const nearest = candidates.filter(item => item.event.group.length === 1 &&
+      !item.event.shift && item.event.fret !== 'X')
+      .sort((left, right) => Math.abs(time - left.bounds.start) - Math.abs(time - right.bounds.start))[0];
+    if (nearest && Math.abs(sample.pitch.midi - nearest.event.midi) > .65) nearest.event.wrongFrames++;
+  }
+}
+
+function clearTunerConfirmation() {
+  tunerHeld = 0;
+  tunerLastTime = null;
+  tunerBadSince = null;
+  tunerWasGood = false;
+  playerTunerView.fill.style.transform = 'scaleX(0)';
+}
+
+function updateTuner(pitch, now) {
+  if ($('tuner').hidden) {
+    clearTunerConfirmation();
+    return;
+  }
+  const tuning = activeTuning();
+  let cents = null;
+  if (pitch) {
+    const closest = Math.round(pitch.midi);
+    const expected = tuning && target !== null ? (tuning === dropD ? dropMidi : standardMidi)[target] : closest;
+    cents = Math.round((pitch.midi - expected) * 100);
+    showPitch(noteNames[((closest % 12) + 12) % 12], cents);
+  } else {
+    showPitch(null, null);
+  }
+  if (!tuning || target === null) {
+    clearTunerConfirmation();
+    return;
+  }
+  const elapsed = tunerLastTime === null ? 0 : Math.max(0, Math.min(100, now - tunerLastTime));
+  tunerLastTime = now;
+  const good = cents !== null && Math.abs(cents) <= 6;
+  if (good) {
+    if (tunerWasGood) tunerHeld += elapsed;
+    tunerBadSince = null;
+  } else {
+    tunerBadSince ??= now;
+    if (now - tunerBadSince >= 220) tunerHeld = 0;
+  }
+  tunerWasGood = good;
+  playerTunerView.fill.style.transform = 'scaleX(' + Math.min(1,tunerHeld/1500) + ')';
+  if (tunerHeld >= 1500) confirmString();
+}
+
+function setInputStatus(message, active) {
+  $('input-status').textContent = message;
+  $('announcement').textContent = message;
+  togglePressed($('mic'), active);
+  $('mic').title = message;
+  window.updateIntroMic?.(message, active);
+}
+
+async function startInput() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setInputStatus('Microfone indisponível neste contexto. Abra a página em localhost ou HTTPS.', false);
+    return;
+  }
+  const request = ++inputRequest;
+  clearTunerConfirmation();
+  inputPending = true;
+  setInputStatus('Aguardando permissão para o microfone…', false);
+  let stream;
+  try {
+    const Audio = window.AudioContext ?? window.webkitAudioContext;
+    audio ??= new Audio();
+    await audio.resume();
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    if (request !== inputRequest) {
+      stream.getTracks().forEach(item => item.stop());
+      return;
+    }
+    const source = audio.createMediaStreamSource(stream);
+    const gain = audio.createGain();
+    source.connect(gain);
+    const pipeline = await createInputPipeline(audio, gain, sampleInput, () => {
+      stopInput();
+      setInputStatus('A análise de áudio foi interrompida. Ligue o microfone para tentar novamente.', false);
+    });
+    if (request !== inputRequest) {
+      pipeline.close();
+      source.disconnect();
+      gain.disconnect();
+      stream.getTracks().forEach(item => item.stop());
+      return;
+    }
+    input = { stream, source, gain, pipeline, configKey: null };
+    workerLastTime = -Infinity;
+    stream.getAudioTracks().forEach(item => item.addEventListener('ended', () => {
+      if (input?.stream === stream) stopInput();
+    }));
+    updateInputControls();
+    setInputStatus('Microfone ativo. Toque para testar o nível.', true);
+  } catch (error) {
+    console.error('Falha ao iniciar a entrada de áudio', error);
+    stream?.getTracks().forEach(item => item.stop());
+    if (request === inputRequest) setInputStatus(error.name === 'NotAllowedError' ?
+      'Permissão do microfone recusada.' : 'Entrada de áudio indisponível.', false);
+  } finally {
+    if (request === inputRequest) inputPending = false;
+  }
+}
+
+function stopInput() {
+  cancelCalibration('Calibração interrompida.');
+  inputRequest++;
+  inputPending = false;
+  input?.pipeline.close();
+  input?.stream.getTracks().forEach(item => item.stop());
+  input?.source.disconnect();
+  input?.gain.disconnect();
+  input = undefined;
+  clearTunerConfirmation();
+  $('input-level').value = -60;
+  $('input-level').dataset.clipping = 'false';
+  setInputStatus('Microfone desligado.', false);
+}
+
+function updateInputControls() {
+  const gain = $('input-gain');
+  const sensitivity = $('input-sensitivity');
+  $('gain-value').value = gain.value + ' dB';
+  $('sensitivity-value').value = sensitivity.value + '%';
+  setFill(gain);
+  setFill(sensitivity);
+  if (input) input.gain.gain.setTargetAtTime(10 ** (Number(gain.value) / 20), audio.currentTime, .01);
+  configureInputAnalysis();
+}
+
+function sampleInput(sample) {
+  if (!input) return;
+  if (sample.endTime <= workerLastTime) return;
+  workerLastTime = sample.endTime;
+  $('input-level').value = Math.max(-60, sample.db);
+  $('input-level').dataset.clipping = String(sample.peak >= .98);
+  if (window.sampleIntroTuning?.(sample)) return;
+  updateTuner(sample.pitch, sample.time * 1000);
+  if (calibration) collectCalibration(sample);
+  else if (!assessAulaSample(sample)) assessSample(sample);
+  configureInputAnalysis();
+}
+
+
+let workerLastTime = -Infinity;
+let calibration = null;
+
+function configureInputAnalysis() {
+  if (!input) return;
+  const beat = aulaWait() ? state.beat : beatFromSeconds(transportPosition().time);
+  const chords = calibration ? [] : assessment.filter(event =>
+    event.group.length > 1 && event.start >= beat - 4 && event.start <= beat + 8)
+    .map(event => ({ key: event.start, pitches: event.pitches }));
+  const config = { thresholdDb: -24 - Number($('input-sensitivity').value) * .44, chords };
+  const key = JSON.stringify(config);
+  if (input.configKey === key) return;
+  input.configKey = key;
+  input.pipeline.configure(config);
+}
+
+function updateTimingControls() {
+  const delay = Number($('input-delay').value);
+  $('input-delay-value').value = (delay > 0 ? '+' : '') + delay + ' ms';
+  $('timing-tolerance-value').value = $('timing-tolerance').value + ' ms';
+  setFill($('input-delay'));
+  setFill($('timing-tolerance'));
+}
+
+function cancelCalibration(message) {
+  if (!calibration) return;
+  clearTimeout(calibration.timer);
+  calibration.tones.forEach(tone => { try { tone.stop(); } catch {} });
+  calibration = null;
+  $('calibrate-input').textContent = 'Calibrar com metrônomo';
+  if (message) $('calibration-status').textContent = message;
+  configureInputAnalysis();
+}
+
+function finishCalibration() {
+  if (!calibration) return;
+  const offsets = [...calibration.hits.values()].sort((left, right) => left - right);
+  if (offsets.length < 5) {
+    cancelCalibration('Poucas notas reconhecidas. Confira o nível e tente novamente.');
+    return;
+  }
+  const median = offsets[Math.floor(offsets.length / 2)];
+  const deviations = offsets.map(value => Math.abs(value - median)).sort((left, right) => left - right);
+  if (deviations[Math.floor(deviations.length / 2)] > .075) {
+    cancelCalibration('As entradas variaram muito. Tente novamente acompanhando os cliques.');
+    return;
+  }
+  $('input-delay').value = clamp(Math.round(median * 200) * 5, -500, 500);
+  updateTimingControls();
+  cancelCalibration('Compensação aplicada em ' + $('input-delay-value').value + ' com ' + offsets.length + ' notas.');
+}
+
+function collectCalibration(sample) {
+  if (!calibration || !sample.onset || !sample.pitch ||
+    sample.pitch.confidence < .85 || sample.pitch.midi > 76) return;
+  const nearest = calibration.times.map((time, index) => ({ index, offset: sample.time - time }))
+    .sort((left, right) => Math.abs(left.offset) - Math.abs(right.offset))[0];
+  if (Math.abs(nearest.offset) > .28 || calibration.hits.has(nearest.index)) return;
+  calibration.hits.set(nearest.index, nearest.offset);
+  $('calibration-status').textContent = calibration.hits.size + '/8 notas reconhecidas. Continue junto dos cliques.';
+}
+
+async function startCalibration() {
+  if (calibration) {
+    cancelCalibration('Calibração cancelada.');
+    return;
+  }
+  $('calibrate-input').disabled = true;
+  try {
+    if (!input) await startInput();
+    if (!input) return;
+    stop();
+    await audio.resume();
+    const start = audio.currentTime + .35;
+    const times = Array.from({ length: 8 }, (_, index) => start + (index + 4) * .6);
+    calibration = { times, hits: new Map(), tones: [] };
+    $('calibrate-input').textContent = 'Cancelar calibração';
+    $('calibration-status').textContent = 'Ouça 4 cliques de preparação. Depois toque a corda grave uma vez em cada um dos 8 cliques.';
+    for (let index = 0; index < 12; index++) {
+      const time = start + index * .6;
+      const tone = audio.createOscillator();
+      const envelope = audio.createGain();
+      tone.frequency.value = index % 4 === 0 ? 1260 : 980;
+      envelope.gain.setValueAtTime(.14, time);
+      envelope.gain.exponentialRampToValueAtTime(.001, time + .045);
+      tone.connect(envelope).connect(audio.destination);
+      tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
+      tone.start(time);
+      tone.stop(time + .05);
+      calibration.tones.push(tone);
+    }
+    calibration.timer = setTimeout(finishCalibration, (times.at(-1) + .5 - audio.currentTime) * 1000);
+    configureInputAnalysis();
+  } finally {
+    $('calibrate-input').disabled = false;
+  }
+}
+
+for (const id of ['input-delay', 'timing-tolerance']) $(id).addEventListener('input', updateTimingControls);
+$('calibrate-input').addEventListener('click', startCalibration);
+updateTimingControls();
+
+for (const id of ['input-gain', 'input-sensitivity']) $(id).addEventListener('input', updateInputControls);
+window.addEventListener('pagehide', stopInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (input || inputPending)) stopInput();
+});
+updateInputControls();
+drawHeadstock();
+setFill($('spacing'));
+setFill($('delay'));
+setFill($('cursor-position'));
+initAula();
+route();
+
+

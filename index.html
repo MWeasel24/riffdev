@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171819">
+  <script>
+    (() => {
+      const isHome = () => !location.hash || location.hash === '#';
+      const key = 'riff:scroll:' + location.pathname + location.search;
+      window.addEventListener('pagehide', () => {
+        if (!isHome()) return;
+        try {
+          sessionStorage.setItem(key, String(window.scrollY));
+        } catch {}
+      });
+      if (!isHome() || performance.getEntriesByType('navigation')[0]?.type !== 'reload' ||
+          !('scrollRestoration' in history)) return;
+      try {
+        const saved = sessionStorage.getItem(key);
+        if (saved === null || !Number.isFinite(Number(saved))) return;
+        history.scrollRestoration = 'manual';
+        document.addEventListener('DOMContentLoaded', () => {
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const top = Number(saved);
+          if (reduced || top === 0) {
+            window.scrollTo({ top, left: 0, behavior: 'instant' });
+            return;
+          }
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+          const controls = new AbortController();
+          let frame;
+          let start;
+          const cancel = () => {
+            cancelAnimationFrame(frame);
+            controls.abort();
+          };
+          for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+            window.addEventListener(event, cancel, { passive: true, signal: controls.signal });
+          }
+          function move(now) {
+            start ??= now;
+            const progress = Math.min(1, (now - start) / 480);
+            const position = top * (1 - (1 - progress) ** 3);
+            window.scrollTo({ top: position, left: 0, behavior: 'instant' });
+            if (progress < 1) frame = requestAnimationFrame(move);
+            else controls.abort();
+          }
+          frame = requestAnimationFrame(move);
+        }, { once: true });
+      } catch {}
+    })();
+  </script>
+  <title>RIFF · Prática de guitarra</title>
+  <link rel="icon" href="assets/RIFF_new.svg">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="aula.css">
+  <link rel="stylesheet" href="aprender.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="guitarra-intro.css">
+  <script src="tabs.js" defer></script>
+  <script src="pitch.js" defer></script>
+  <script src="audio-input.js" defer></script>
+  <script src="assets/vendor/alphaTab.min.js" defer></script>
+  <script src="import.js" defer></script>
+  <script type="importmap">{"imports":{"three":"./assets/vendor/three/build/three.module.min.js"}}</script>
+  <script src="aula.js" defer></script>
+  <script src="aprender.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="home.js" type="module"></script>
+</head>
+<body>
+  <main id="home">
+    <header class="home-bar riff-masthead" id="riff-masthead">
+      <a class="brand" href="#" aria-label="RIFF · Início"><img src="assets/RIFF_new.svg" alt="">RIFF</a>
+      <nav aria-label="Menu principal">
+        <a href="#aprender" id="learn-link">Aprender</a>
+        <a href="#praticar" id="enter">Praticar</a>
+      </nav>
+    </header>
+    <div class="riff-opening">
+      <section class="riff-hero" aria-labelledby="riff-headline">
+        <div class="riff-hero-background" aria-hidden="true"></div>
+        <div class="riff-hero-content">
+          <div class="riff-hero-copy">
+            <h1 id="riff-headline">Menos enrolação,<br><em>mais riff.</em></h1>
+            <p>Tablatura parada não faz milagre. No RIFF, você aprende guitarra com tablaturas interativas que tocam junto com você (ou não). Vai ficar só olhando ou vai apertar o play?</p>
+            <div class="riff-hero-actions">
+              <a class="riff-hero-primary" href="#aprender">Aprender a tocar</a>
+              <a class="riff-hero-secondary" href="#praticar">Prática livre</a>
+            </div>
+          </div>
+          <div class="riff-hero-guitar" id="home-guitar" aria-hidden="true">
+            <img class="riff-guitar-fallback" src="assets/home-guitarra.webp" alt="">
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="riff-transition-test" aria-labelledby="riff-test-title">
+      <h2 id="riff-test-title">Título teste</h2>
+      <p>Este texto marca onde termina a abertura e começa a próxima seção.</p>
+      <p>A primeira dobra apresenta o RIFF. Aqui começa uma área de leitura com fundo escuro, espaço para um título e alguns parágrafos.</p>
+      <p>Continue rolando para conferir o contraste do texto e o espaçamento depois que a imagem de fundo desaparece.</p>
+      <h3>Da primeira nota ao primeiro riff</h3>
+      <p>Comece pelas cordas soltas. Quando estiver confortável, toque as primeiras casas e experimente acompanhar o metrônomo.</p>
+      <h3>Um trecho de cada vez</h3>
+      <p>Na prática livre, você pode diminuir a velocidade, isolar uma passagem e repeti-la até pegar o jeito.</p>
+    </section>
+  </main>
+  <main id="aprender" hidden>
+    <div id="learn-content"></div>
+    <div id="learn-module-content" hidden></div>
+  </main>
+  <main id="guitar-intro" hidden>
+    <header class="guitar-intro-header">
+      <p id="guitar-intro-number">Módulo 1 – Aula 1</p>
+      <h1 id="guitar-intro-title" tabindex="-1">Conhecendo a guitarra</h1>
+      <nav id="guitar-intro-stages" class="riff-stage-bars" aria-label="Etapas da aula"></nav>
+      <a id="guitar-intro-exit" href="#aprender">Sair</a>
+    </header>
+    <div id="guitar-intro-view" aria-label="Modelo da guitarra">
+      <div id="guitar-intro-points"></div>
+      <p id="guitar-intro-status" role="status"></p>
+    </div>
+    <aside id="guitar-intro-detail" aria-labelledby="guitar-part-title" hidden>
+      <button id="guitar-intro-dismiss" type="button" aria-label="Fechar detalhes">×</button>
+      <h2 id="guitar-part-title"></h2>
+      <p id="guitar-part-description"></p>
+    </aside>
+    <section id="guitar-tuning-lesson" hidden>
+      <aside class="tuning-lesson-help">
+        <h2>Como afinar</h2>
+        <ol>
+          <li>Toque a <strong>corda solta indicada</strong> no afinador.</li>
+          <li>Gire a tarraxa devagar. Se a bolinha estiver à <strong>esquerda</strong>, aperte a corda. Se estiver à <strong>direita</strong>, solte.</li>
+          <li>Mantenha a bolinha na <strong>faixa verde</strong> até a barra encher e passe para a próxima.</li>
+        </ol>
+      </aside>
+      <div id="tuning-lesson-practice" hidden>
+        <aside class="tuning-lesson-help">
+          <h2>Vamos afinar?</h2>
+          <p id="tuning-lesson-mic-status" role="status">Ligue o microfone e toque a corda solta indicada no visor.</p>
+        </aside>
+        <button type="button" id="tuning-lesson-mic" class="icon" data-icon="mic" aria-label="Ligar microfone" aria-pressed="false" aria-describedby="tuning-lesson-mic-status"></button>
+      </div>
+      <figure class="tuning-lesson-panel" aria-label="Demonstração do afinador em afinação padrão, da corda mi grave até a corda mi aguda">
+        <div class="tuning-lesson-meter">
+          <div id="tuning-lesson-cents" class="riff-tuner-cents" aria-hidden="true">−24 C</div>
+          <svg viewBox="0 -8 220 136" class="tuning-lesson-dial" aria-hidden="true">
+            <path class="tuning-lesson-arc" d="M10 116 A100 100 0 0 1 210 116"/>
+            <path class="tuning-lesson-center" d="M92 18 A100 100 0 0 1 128 18"/>
+            <path fill="#c600ff" d="M102 -7H118L110 6Z"/>
+            <circle id="tuning-lesson-needle" class="riff-tuner-needle" cx="110" cy="16" r="7"/>
+            <text id="tuning-lesson-note" class="riff-tuner-note" x="110" y="111">E</text>
+          </svg>
+          <div class="tuning-lesson-progress" aria-hidden="true"><span id="tuning-lesson-fill" class="riff-tuner-fill"></span></div>
+          <details class="tuning-lesson-standard learn-group">
+            <summary class="riff-action">EADGBe</summary>
+            <div class="tuning-lesson-standard-info">Afinação padrão</div>
+          </details>
+        </div>
+        <div id="tuning-lesson-headstock" aria-hidden="true"></div>
+      </figure>
+    </section>
+    <section id="guitar-reading-lesson" hidden>
+      <p id="guitar-reading-copy"></p>
+      <div class="guitar-reading-neck" hidden>
+        <div id="guitar-reading-model" aria-hidden="true"></div>
+      </div>
+      <div id="guitar-reading-tab" aria-label="Demonstração de tablatura com cordas soltas" hidden></div>
+    </section>
+    <footer class="guitar-intro-footer">
+      <button type="button" class="riff-action" id="guitar-intro-back" disabled>Voltar</button>
+      <button type="button" class="riff-action riff-action-primary" id="guitar-intro-next" disabled>Próximo</button>
+    </footer>
+  </main>
+  <main id="aula" hidden>
+    <header class="aula-header">
+      <p id="aula-guided-number" hidden></p>
+      <h1 id="aula-title" tabindex="-1">Passo a passo</h1>
+      <nav id="aula-guided-stages" class="riff-stage-bars" aria-label="Etapas da aula" hidden></nav>
+      <div class="aula-menu">
+        <button id="aula-lessons" aria-expanded="false" aria-controls="aula-outline">Lições</button>
+        <a id="aula-close" href="#" aria-label="Fechar aula">×</a>
+        <section id="aula-outline" aria-label="Lições do módulo" hidden>
+        </section>
+      </div>
+    </header>
+    <div class="aula-stage" id="aula-stage">
+      <p id="aula-instruction"></p>
+      <img id="aula-content-image" hidden alt="">
+      <div class="aula-neck" id="aula-neck">
+        <img src="assets/aula-braco.webp" alt="Braço de guitarra deitado, com a corda mais grossa embaixo">
+        <div id="aula-neck-model" aria-hidden="true"></div>
+        <div id="aula-guided-model" aria-hidden="true" hidden></div>
+        <div id="aula-free-guitar" aria-hidden="true" hidden></div>
+        <div id="aula-neck-target" aria-hidden="true"><span></span></div>
+      </div>
+      <div id="aula-tab" hidden aria-label="Tablatura da aula"></div>
+    </div>
+    <footer class="aula-footer">
+      <div class="aula-guided-result" id="aula-guided-result" hidden><p id="aula-guided-score" role="status"></p><button id="aula-guided-repeat" type="button" class="riff-action">Repetir</button></div>
+      <div class="aula-nav">
+        <button id="aula-back">Voltar</button>
+        <button id="aula-skip">Pular</button>
+        <button id="aula-next">Continuar</button>
+      </div>
+      <div id="aula-free-tools" hidden>
+        <button class="icon play" id="aula-compact-play" type="button" aria-label="Reproduzir" hidden></button>
+        <button class="icon learn-group" id="aula-player-toggle" type="button" aria-controls="aula-player" aria-expanded="true" aria-label="Recolher player"></button>
+      </div>
+      <div id="aula-player" hidden></div>
+    </footer>
+  </main>
+  <div id="player-storage" hidden>
+    <section class="highway" aria-label="Tablatura">
+      <div id="strings" aria-label="Afinação da faixa"></div>
+      <div id="viewport" tabindex="0" aria-label="Tablatura horizontal. Arraste no modo Praticar para selecionar um trecho.">
+        <div id="score"></div>
+      </div>
+      <div id="playhead" aria-hidden="true"></div>
+    </section>
+    <footer class="player">
+      <div class="progress"><span id="elapsed">−0:02</span><input type="range" id="progress" aria-label="Posição na música" min="-2" step="0.01"><span id="duration"></span></div>
+      <div class="controls">
+        <div class="control-group transport">
+          <div class="speed"><span id="bpm"></span><input id="speed" type="range" min="25" max="100" value="100" aria-label="Velocidade da reprodução"><output id="percent" for="speed">100%</output></div>
+          <button class="icon" id="preset" data-icon="speed" aria-label="Próxima velocidade predefinida"></button>
+          <button class="icon" id="metro" data-icon="metronome" aria-label="Metrônomo" aria-pressed="false"></button>
+        </div>
+        <button class="icon play" id="play" data-icon="play" aria-label="Reproduzir"></button>
+        <div class="control-group utilities">
+          <button class="icon" id="repeat" data-icon="repeat" aria-label="Repetir" aria-pressed="false"></button>
+          <button class="icon" id="mic" data-icon="mic" aria-label="Microfone" aria-pressed="false"></button>
+          <button class="icon" data-panel="tuner" data-icon="tuner" aria-label="Afinador" aria-expanded="false"></button>
+          <button class="icon" data-panel="volume" data-icon="volume" aria-label="Volume" aria-expanded="false"></button>
+          <button class="icon" id="free-note-wait" data-icon="sandglass" aria-label="Esperar pela nota" aria-pressed="false" title="Esperar pela nota"></button>
+          <button class="icon" data-panel="guitar" data-icon="guitar" aria-label="Guitarra" aria-expanded="false"></button>
+          <button class="icon" data-panel="settings" data-icon="settings" aria-label="Configurações" aria-expanded="false"></button>
+          <button class="icon" id="aula-player-collapse" type="button" aria-controls="aula-player" aria-label="Recolher player"></button>
+        </div>
+      </div>
+      <section class="popover" id="volume" aria-label="Volume" hidden><h2>Volume</h2><div id="mix"></div></section>
+      <section class="popover" id="guitar" aria-label="Guitarra" hidden>
+        <h2>Guitarra</h2>
+        <div id="input-calibration">
+        <label>Nível de entrada <meter class="input-meter" id="input-level" min="-60" max="0" value="-60"></meter></label>
+        <label>Ganho de entrada <span class="slider"><input type="range" id="input-gain" min="0" max="24" value="0"><output id="gain-value">0 dB</output></span></label>
+        <label>Sensibilidade <span class="slider"><input type="range" id="input-sensitivity" min="0" max="100" value="55"><output id="sensitivity-value">55%</output></span></label>
+        <label>Compensação da entrada <span class="slider"><input type="range" id="input-delay" min="-500" max="500" step="5" value="0"><output id="input-delay-value">0 ms</output></span></label>
+        <small class="demo">+ compensa uma entrada que chega atrasada</small>
+        <label>Tolerância de execução <span class="slider"><input type="range" id="timing-tolerance" min="40" max="220" step="5" value="120"><output id="timing-tolerance-value">120 ms</output></span></label>
+        <button class="demo-button" id="calibrate-input">Calibrar com metrônomo</button>
+        <p class="demo" id="calibration-status" role="status">Toque uma nota curta junto de cada clique.</p>
+        <p id="input-status" class="demo" role="status">Microfone desligado.</p>
+        </div>
+      </section>
+      <section class="popover" id="settings" aria-label="Configurações" hidden>
+        <h2>Configurações</h2>
+        <details id="practice-calibration" hidden><summary>Calibração da entrada</summary></details>
+        <fieldset class="tab-file"><legend>Tab</legend>
+          <select id="song" aria-label="Tab atual"></select>
+          <label class="file-label">Enviar arquivo (upload) ↑<input type="file" id="file" accept=".gp3,.gp4,.gp5,.gpx,.gp"></label>
+        </fieldset>
+        <p class="demo" id="file-status" hidden role="status"></p>
+        <label id="practice-camera-setting" hidden>Câmera 3D<select id="practice-camera"><option value="acompanhar">Acompanhar</option><option value="livre">Livre</option></select></label>
+        <div class="settings-pair">
+          <label>Faixa<select id="track"></select></label>
+          <label>Zoom<select id="zoom">
+            <option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option>
+            <option value="125">125%</option><option value="150">150%</option>
+          </select></label>
+        </div>
+        <label>Feedback<select id="feedback"><option value="simple">Acerto / Erro</option><option value="off">Desligado</option><option disabled>Completo (em breve)</option></select></label>
+        <fieldset><legend>Notas</legend><label class="check"><input type="checkbox" id="color">Colorir notas</label><label class="check"><input type="checkbox" id="chords" checked>Mostrar acordes</label></fieldset>
+        <label>Velocidade da highway <span class="slider"><input type="range" id="spacing" min="50" max="200" value="100"><output for="spacing" id="spacing-value">100%</output></span></label>
+        <label>Compensação de delay <span class="slider"><input type="range" id="delay" min="-500" max="500" step="5" value="0"><output id="delay-value">0 ms</output></span></label>
+        <small class="demo">+ atrasa a tab · − adianta a tab</small>
+        <label>Posição do cursor <span class="slider"><input type="range" id="cursor-position" min="0" max="100" value="26"><output id="cursor-position-value">26%</output></span></label>
+        <label class="check"><input type="checkbox" id="smooth-scroll">Rolagem suave · notas sobre as barras</label>
+      </section>
+      <section class="popover" id="tuner" aria-label="Afinador" hidden></section>
+      <template id="riff-tuner-svg">
+        <svg class="headstock-svg" role="img" aria-label="Headstock da guitarra" width="609" height="275" viewBox="0 0 609 275" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_6186_1218)">
+<path data-string='0' d="M62.3724 138.688L54.0283 157.299Z" fill="#8F8F8F"/>
+<path data-string='0' d="M62.3724 138.688L54.0283 157.299" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='1' d="M125.416 155.437L117.999 177.769Z" fill="#8F8F8F"/>
+<path data-string='1' d="M125.416 155.437L117.999 177.769" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='2' d="M189.385 171.256L181.041 199.171Z" fill="#8F8F8F"/>
+<path data-string='2' d="M189.385 171.256L181.041 199.171" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='3' d="M253.357 189.862L245.013 214.986Z" fill="#8F8F8F"/>
+<path data-string='3' d="M253.357 189.862L245.013 214.986" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='4' d="M315.47 207.542L308.053 233.597Z" fill="#8F8F8F"/>
+<path data-string='4' d="M315.47 207.542L308.053 233.597" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='5' d="M378.513 226.152L372.023 252.207Z" fill="#8F8F8F"/>
+<path data-string='5' d="M378.513 226.152L372.023 252.207" stroke-width="18.5419" stroke-linecap="round" stroke="#8F8F8F"/>
+<path data-string='0' d="M71.6451 162.88C71.6451 154.144 62.5131 147.061 51.2483 147.061C39.9835 147.061 30.8516 154.144 30.8516 162.88C30.8516 171.617 39.9835 178.699 51.2483 178.699C62.5131 178.699 71.6451 171.617 71.6451 162.88Z" fill="#8F8F8F"/>
+<path data-string='1' d="M135.614 182.422C135.614 173.686 126.482 166.603 115.217 166.603C103.952 166.603 94.8203 173.686 94.8203 182.422C94.8203 191.159 103.952 198.241 115.217 198.241C126.482 198.241 135.614 191.159 135.614 182.422Z" fill="#8F8F8F"/>
+<path data-string='2' d="M199.585 202.891C199.585 194.154 190.453 187.072 179.188 187.072C167.923 187.072 158.791 194.154 158.791 202.891C158.791 211.627 167.923 218.709 179.188 218.709C190.453 218.709 199.585 211.627 199.585 202.891Z" fill="#8F8F8F"/>
+<path data-string='3' d="M263.553 219.639C263.553 210.902 254.421 203.82 243.157 203.82C231.892 203.82 222.76 210.902 222.76 219.639C222.76 228.375 231.892 235.458 243.157 235.458C254.421 235.458 263.553 228.375 263.553 219.639Z" fill="#8F8F8F"/>
+<path data-string='4' d="M326.595 237.317C326.595 228.581 317.463 221.498 306.199 221.498C294.934 221.498 285.802 228.581 285.802 237.317C285.802 246.054 294.934 253.136 306.199 253.136C317.463 253.136 326.595 246.054 326.595 237.317Z" fill="#8F8F8F"/>
+<path data-string='5' d="M389.64 255.931C389.64 247.195 380.508 240.112 369.243 240.112C357.979 240.112 348.847 247.195 348.847 255.931C348.847 264.668 357.979 271.75 369.243 271.75C380.508 271.75 389.64 264.668 389.64 255.931Z" fill="#8F8F8F"/>
+<path d="M677.039 212.841L477.713 212.841C462.88 212.841 455.463 219.355 447.119 232.382C435.994 250.061 423.942 252.852 400.764 245.409L83.6972 145.846C42.905 135.61 13.2379 117.001 6.74822 90.0163C-2.52275 54.6576 11.3837 19.2989 44.7592 8.13295C78.1347 -3.03296 112.437 11.8549 129.125 40.7002C139.323 59.31 151.375 66.754 173.626 63.9625C223.689 59.31 285.804 39.7697 329.378 31.3952C353.482 25.8123 360.899 27.6733 372.024 50.0051C391.493 88.1553 427.65 101.182 477.713 100.252L677.039 100.252V212.841Z" fill="#4a3b31"/>
+<path data-string='0' d="M83.6983 107.8C83.6983 101.948 78.9544 97.2046 73.1026 97.2046C67.2507 97.2046 62.5068 101.948 62.5068 107.8C62.5068 113.652 67.2507 118.396 73.1026 118.396C78.9544 118.396 83.6983 113.652 83.6983 107.8Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path data-string='1' d="M144.621 126.341C144.621 120.489 139.877 115.746 134.025 115.746C128.174 115.746 123.43 120.489 123.43 126.341C123.43 132.193 128.174 136.937 134.025 136.937C139.877 136.937 144.621 132.193 144.621 126.341Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path data-string='2' d="M208.193 144.88C208.193 139.029 203.45 134.285 197.598 134.285C191.746 134.285 187.002 139.029 187.002 144.88C187.002 150.732 191.746 155.476 197.598 155.476C203.45 155.476 208.193 150.732 208.193 144.88Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path data-string='3' d="M271.768 163.421C271.768 157.57 267.024 152.826 261.172 152.826C255.32 152.826 250.576 157.57 250.576 163.421C250.576 169.273 255.32 174.017 261.172 174.017C267.024 174.017 271.768 169.273 271.768 163.421Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path data-string='4' d="M332.689 184.617C332.689 178.765 327.946 174.021 322.094 174.021C316.242 174.021 311.498 178.765 311.498 184.617C311.498 190.469 316.242 195.212 322.094 195.212C327.946 195.212 332.689 190.469 332.689 184.617Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path data-string='5' d="M396.262 205.803C396.262 199.951 391.518 195.207 385.666 195.207C379.814 195.207 375.07 199.951 375.07 205.803C375.07 211.655 379.814 216.399 385.666 216.399C391.518 216.399 396.262 211.655 396.262 205.803Z" fill="white" stroke-width="7.94654" stroke="white"/>
+<path d="M81.0208 107.815C81.0208 103.418 77.4694 99.8537 73.0885 99.8537C68.7077 99.8537 65.1562 103.418 65.1562 107.815C65.1562 112.212 68.7077 115.776 73.0885 115.776C77.4694 115.776 81.0208 112.212 81.0208 107.815Z" fill="#080808"/>
+<path d="M141.944 126.329C141.944 121.932 138.392 118.367 134.011 118.367C129.631 118.367 126.079 121.932 126.079 126.329C126.079 130.726 129.631 134.29 134.011 134.29C138.392 134.29 141.944 130.726 141.944 126.329Z" fill="#080808"/>
+<path d="M205.516 144.868C205.516 140.471 201.965 136.907 197.584 136.907C193.203 136.907 189.651 140.471 189.651 144.868C189.651 149.265 193.203 152.83 197.584 152.83C201.965 152.83 205.516 149.265 205.516 144.868Z" fill="#080808"/>
+<path d="M269.088 163.41C269.088 159.013 265.537 155.448 261.156 155.448C256.775 155.448 253.224 159.013 253.224 163.41C253.224 167.807 256.775 171.371 261.156 171.371C265.537 171.371 269.088 167.807 269.088 163.41Z" fill="#080808"/>
+<path d="M330.012 184.603C330.012 180.206 326.461 176.642 322.08 176.642C317.699 176.642 314.147 180.206 314.147 184.603C314.147 189 317.699 192.564 322.08 192.564C326.461 192.564 330.012 189 330.012 184.603Z" fill="#080808"/>
+<path d="M393.583 205.791C393.583 201.394 390.032 197.829 385.651 197.829C381.27 197.829 377.719 201.394 377.719 205.791C377.719 210.188 381.27 213.752 385.651 213.752C390.032 213.752 393.583 210.188 393.583 205.791Z" fill="#080808"/>
+<path data-string='0' d="M86.3486 107.646L677.042 107.646" stroke-width="1.32442" stroke-linecap="round" stroke="white"/>
+<path data-string='1' d="M147.27 126.009L677.039 126.009" stroke-width="1.58931" stroke-linecap="round" stroke="white"/>
+<path data-string='2' d="M210.845 144.617L677.042 144.617" stroke-width="1.85419" stroke-linecap="round" stroke="white"/>
+<path data-string='3' d="M274.681 163.956L677.042 163.956" stroke-width="2.11908" stroke-linecap="round" stroke="white"/>
+<path data-string='4' d="M335.34 184.73L677.042 184.73" stroke-width="2.38396" stroke-linecap="round" stroke="white"/>
+<path data-string='5' d="M401.562 206.067L677.043 206.067" stroke-width="2.64885" stroke-linecap="round" stroke="white"/>
+<path d="M483.275 212.846V99.3258Z" fill="black"/>
+<path d="M483.275 212.846V99.3258" stroke-width="15.8931" stroke="white"/>
+</g>
+<defs>
+<clipPath id="clip0_6186_1218">
+<rect width="275" height="608.624" fill="white" transform="matrix(0 -1 1 0 0 275)"/>
+</clipPath>
+</defs>
+</svg>
+      </template>
+    </footer>
+  </div>
+  <div id="announcement" class="sr-only" role="status"></div>
+</body>
+</html>
+
