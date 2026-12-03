@@ -1,6 +1,6 @@
-# RIFF v5
+# RIFF v9
 
-RIFF é um site para aprender guitarra com aulas interativas e praticar tablaturas no próprio navegador. A v5 reúne a Home, o catálogo **Aprender** e o modo **Praticar**.
+RIFF é um site para aprender guitarra com aulas interativas e praticar tablaturas no próprio navegador. Na v7, o zoom ajusta o tamanho da tablatura e a velocidade da highway controla o deslocamento horizontal da pista. O tempo da música é controlado pela velocidade de reprodução.
 
 ## Rodar localmente
 
@@ -21,7 +21,7 @@ Abra [http://localhost:8000](http://localhost:8000). O site é estático e os mo
 
 - Escolha uma tab das aulas em **Configurações → Tab** ou carregue um arquivo Guitar Pro local. O seletor de faixa permite escolher entre as faixas de guitarra de seis cordas reconhecidas no arquivo. A referência sonora é sintetizada.
 - O player oferece navegação por tempo, velocidade, metrônomo, repetição, microfone, afinador, volume e configurações. A ampulheta alterna entre reprodução corrida e espera pela nota.
-- Arraste sobre a tab para selecionar um trecho. Clique fora da tab e dos controles para limpar a seleção. Com **Repetir**, o trecho volta ao início da seleção e a música inteira volta a **−0:02**. Sem repetição, o player para no fim escolhido.
+- Arraste a tab com mouse ou toque para mover a posição de reprodução. **A-B** repete o compasso do cursor. Ajuste os limites pela barra de progresso ou pelas extremidades na tab. Para sair do loop, pressione **A-B** novamente ou puxe a tab além de um dos limites.
 - A guitarra destaca a corda e a casa da nota. Arraste com o botão esquerdo para girar, com o direito para mover e use a roda para dar zoom. Em **Configurações → Câmera 3D**, o modo **Livre** mantém seu enquadramento, e **Acompanhar** usa as próximas notas da tab para enquadrar a região do braço. Cordas soltas e trechos abafados usam um plano mais aberto.
 - A seta recolhe a barra e deixa um Play/Pausa compacto. A configuração da tab também permite ajustar zoom, espaçamento, cursor, compensação visual, cores, acordes e feedback.
 
@@ -32,6 +32,10 @@ Ligue o microfone no player e autorize a captação. Em **Configurações → Ca
 O **Afinador** oferece afinação padrão, Drop D e modo livre. Em uma afinação definida, clique no círculo de uma corda para escolhê-la e mantenha a bolinha na faixa verde para confirmar. Para ouvir o retorno do instrumento, use seu aplicativo de áudio, como o Stageally.
 
 O feedback do microfone é experimental. Ruído, captação e técnica de execução interferem na leitura. O importador apresenta a sequência escrita do Guitar Pro, com as técnicas, tempos e compassos que consegue interpretar.
+
+## Guia de técnicas
+
+Abra **Ferramentas → Guia de técnicas** na barra superior. Cada cartão mostra um símbolo da tablatura e explica como executar a técnica.
 
 ## Editar aulas e tablaturas
 

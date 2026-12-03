@@ -49,7 +49,16 @@
   position: relative; z-index: 2; pointer-events: none;
   grid-row: 1; padding: 0 5px; max-width: 670px; margin: 4px auto;
   text-align: center; font-size: clamp(15px, 2.1vw, 25px); line-height: 1.22;
-  align-self: center; font-weight: 400; animation: aula-appear .4s ease-out;
+  align-self: center; font-weight: 600; animation: aula-appear .4s ease-out;
+}
+:is(#aula-instruction, #guitar-reading-copy, #guitar-intro-detail p, .tuning-lesson-help :is(ol, p)) {
+  color: #f4f4f6;
+}
+:is(#aula-instruction, #guitar-reading-copy, #guitar-intro-detail p, .tuning-lesson-help) strong {
+  font-weight: 700;
+  -webkit-text-stroke: .25px currentColor;
+  color: #fff;
+  color: color-mix(in srgb, var(--lesson-keyword, #fff) 65%, #fff);
 }
 .aula-neck {
   grid-row: 2; position: relative; width: min(100%, 1450px); height: 100%; min-height: 0;
@@ -76,32 +85,84 @@
 #aula-neck-target[data-fret="2"] span { left: 35%; }
 #aula-tab { grid-row: 3; position: relative; z-index: 2; width: 100%; overflow: hidden; margin-bottom: clamp(10px, 3dvh, 24px); border-radius: 9px; animation: aula-tab-in .58s cubic-bezier(.2,.8,.2,1) both }
 :is(#aula-tab, #guitar-reading-tab) .highway {
-  --tab-u: clamp(.4px, 1.7vh / 24, .64px);
+  --tab-base: clamp(.4px, 1.7vh / 24, .64px);
   --title-row: calc(35 * var(--tab-u));
   --line-start: calc(65 * var(--tab-u));
   --lane: calc(32 * var(--tab-u));
   --stave: calc(255 * var(--tab-u));
-  --measure: clamp(230px, 39vw, 525px);
+  --measure-base: clamp(230px, 39vw, 525px);
   min-height: var(--stave);
   padding: 0;
 }
 :is(#aula-tab, #guitar-reading-tab) #score { padding-bottom: 0 }
 :is(#aula-tab, #guitar-reading-tab) .string span { width: calc(27 * var(--tab-u)); height: calc(27 * var(--tab-u)); font-size: calc(22 * var(--tab-u)) }
 :is(#aula-tab, #guitar-reading-tab) .note { font: 600 calc(32 * var(--tab-u))/1 Kanit, system-ui, sans-serif }
-#aula-tab .aula-current { outline: 1px solid #dad0eb; outline-offset: 1px; border-radius: 4px }
-#aula-tab .aula-current .fret { color: #fff }
-#aula-tab .aula-lane-target { background: color-mix(in srgb, var(--aula-string), transparent 45%) }
-#aula-tab .aula-passed .fret { color: #b6afbc }
-#aula-tab .aula-passed::after { content: attr(data-aula-result); position: absolute; left: 100%; color: #a5e9c4; font-size: .72em }
+:is(#aula-tab, #guitar-reading-tab) .aula-current { outline: 1px solid #dad0eb; outline-offset: 1px; border-radius: 4px }
+:is(#aula-tab, #guitar-reading-tab) .aula-current .fret { color: #fff }
+:is(#aula-tab, #guitar-reading-tab) .aula-lane-target { background: color-mix(in srgb, var(--aula-string), transparent 45%) }
+:is(#aula-tab, #guitar-reading-tab) .aula-passed .fret { color: #b6afbc }
+:is(#aula-tab, #guitar-reading-tab) .aula-passed::after { content: attr(data-aula-result); position: absolute; left: 100%; color: #a5e9c4; font-size: .72em }
 #aula-tab .note.correct .fret, #aula-tab .note.error .fret { color: #b6afbc }
 #aula-tab .note.correct::after, #aula-tab .note.error::after { position: absolute; left: 100%; font-size: .72em }
 #aula-tab .note.correct::after { content: "✓"; color: #a5e9c4 }
 #aula-tab .note.error::after { content: "×"; color: #ffadb7 }
+#aula[data-free="true"] #aula-tab .show-feedback .note.correct::after { color: #75ef82 }
+#aula[data-free="true"] #aula-tab .show-feedback .note.error::after { color: #ff7777 }
+#aula[data-free="true"] #aula-tab :is(.show-feedback .note:is(.correct, .error), .show-precision .note[data-precision])::after {
+  position: absolute; inset-inline-start: 100%; top: 50%; translate: 0 -50%;
+  padding-inline: 2px; border-radius: 3px; pointer-events: none;
+  background: #1b1b1b; font: 700 max(13px, .78em)/1 Kanit, sans-serif;
+}
+#aula[data-free="true"] #aula-tab .show-precision .note[data-precision]::after {
+  content: attr(data-precision-symbol) / ""; color: var(--precision-color);
+}
+#practice-feedback-summary {
+  display: flex; flex-wrap: wrap; gap: clamp(6px, 1vw, 14px);
+  margin-bottom: 10px;
+}
+#practice-feedback-summary > span {
+  display: inline-flex; align-items: center; gap: .55em;
+  padding: .32em .65em; border-radius: 8px; background: #383838;
+  font-size: clamp(13px, 1.2vw, 22px); font-variant-numeric: tabular-nums;
+}
+#practice-feedback-summary b { font-size: 1.12em; line-height: 1 }
+.practice-feedback-correct b { color: #75ef82 }
+.practice-feedback-error b { color: #ff7777 }
+.practice-feedback-timing b { color: #ffc366 }
 #aula[data-intro="true"] .aula-stage { grid-template-rows: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); }
 #aula[data-intro="true"] #aula-instruction { align-self: end; margin-bottom: 8px }
 #aula[data-intro="true"] .aula-neck { align-self: start }
 #aula[data-screen="1"] .aula-neck { animation: aula-neck-rise .7s cubic-bezier(.2,.8,.2,1) both }
 .aula-footer { position: relative; z-index: 3; display: grid; justify-items: center; }
+.riff-welcome {
+  position: fixed; inset: auto 0 clamp(24px, 16dvh, 155px); margin: auto;
+  width: min(535px, calc(100% - 32px)); max-height: 76dvh; overflow: auto;
+  padding: clamp(16px, 3vw, 28px); border: 1px solid #786196; border-radius: 14px;
+  background: #1c1722; box-shadow: 0 12px 36px #0a0315b0; color: #fff;
+  font: 400 16px/1.4 Kanit, system-ui, sans-serif; text-align: center;
+}
+.riff-welcome::backdrop { background: #10081844 }
+@media (prefers-reduced-motion: no-preference) {
+  .riff-welcome {
+    opacity: 0; transform: translateY(12px) scale(.98);
+    transition: opacity .2s ease, transform .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
+  }
+  .riff-welcome[open] { opacity: 1; transform: none }
+  .riff-welcome::backdrop {
+    opacity: 0;
+    transition: opacity .2s ease, display .2s allow-discrete, overlay .2s allow-discrete;
+  }
+  .riff-welcome[open]::backdrop { opacity: 1 }
+  @starting-style {
+    .riff-welcome[open] { opacity: 0; transform: translateY(12px) scale(.98) }
+    .riff-welcome[open]::backdrop { opacity: 0 }
+  }
+}
+.riff-welcome h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.15 }
+.riff-welcome p { margin: 10px 0 18px }
+.riff-welcome form { display: flex; justify-content: center }
+.riff-welcome form button { min-width: 0 }
+#practice-welcome-help { margin: 0 0 10px }
 .aula-footer > .aula-nav { padding-bottom: max(8px, env(safe-area-inset-bottom)) }
 .aula-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 8px }
 #aula-player { width: 100% }
@@ -117,12 +178,20 @@
 [data-tip]::after {
   content: attr(data-tip); position: absolute; z-index: 9; pointer-events: none;
   left: 50%; bottom: calc(100% + 10px); translate: -50% 4px; width: max-content; max-width: 135px;
-  background: #332848; color: #fff; border: 1px solid #785d99; padding: 6px; border-radius: 6px;
-  font-size: 12px; line-height: 1.22; text-align: center; opacity: 0; transition: opacity .18s, translate .18s;
+  background: #282235; color: #fff; border: 1px solid #a486ff; padding: 8px 10px; border-radius: 7px;
+  font: 400 14px/1.25 Kanit, sans-serif; text-align: center; white-space: normal; overflow-wrap: anywhere;
+  opacity: 0; transition: opacity .18s, translate .18s;
 }
-[data-tip]:hover::after, [data-tip]:focus-visible::after {
+[data-tip]:focus-visible::after {
   opacity: 1; translate: -50% 0;
 }
+@media (any-hover: hover) {
+  :root:not(.touch-input) [data-tip]:hover::after { opacity: 1; translate: -50% 0 }
+}
+:root.touch-input [data-tip]::after { opacity: 0 }
+#bpm { position: relative; padding: 0; background: none; color: inherit; font: inherit; white-space: nowrap }
+#bpm.is-tip-open::after { opacity: 1; translate: -50% 0 }
+#practice-more-speed #bpm::after { left: 0; translate: 0 0 }
 @keyframes aula-appear { from { opacity: 0; transform: translateY(6px) } }
 @keyframes aula-tab-in { from { opacity: 0; transform: translateY(22px) } }
 @keyframes aula-neck-rise { from { transform: translateY(clamp(28px, 13vh, 130px)) } }
@@ -142,12 +211,12 @@
   #aula-instruction, #aula-tab, #aula[data-screen="1"] .aula-neck, #aula-outline { animation: none }
   [data-tip]::after { transition: none }
 }
-#aula[data-guided="true"] { position: relative; background: radial-gradient(ellipse at 65% 45%, #27004b, transparent 70%), radial-gradient(ellipse at 20% 95%, #2c0737, #0a0213 76%) }
-#aula[data-guided="true"] .aula-header { min-height: 90px; justify-items: center; padding: 8px 65px }
+#aula[data-guided="true"] { position: relative; background: var(--riff-page-gradient) }
+:is(#aula[data-guided="true"], #guitar-intro) .aula-header { min-height: 90px; justify-items: center; padding: 8px 65px }
 #aula-guided-number { margin: 0; color: #a39aa9; font-size: clamp(14px,1.25vw,24px); font-weight: 500 }
-#aula[data-guided="true"] .aula-menu { top: 21px }
-#aula[data-guided="true"] #aula-lessons { display: none }
-#aula[data-guided="true"] #aula-close { font-size: clamp(17px,1.67vw,32px); font-weight: 500 }
+:is(#aula[data-guided="true"], #guitar-intro) .aula-menu { top: 21px }
+:is(#aula[data-guided="true"], #guitar-intro) #aula-lessons { display: none }
+:is(#aula[data-guided="true"], #guitar-intro) #aula-close { font-size: clamp(17px,1.67vw,32px); font-weight: 500 }
 #aula[data-guided="true"] .aula-stage { height: 100%; width: 100%; }
 #aula[data-guided="true"] .aula-neck { position: static; isolation: auto; translate: none; animation: none }
 #aula[data-guided="true"] #aula-neck > img { max-height: 100%; position: relative }
@@ -162,17 +231,23 @@
 .aula-guided-result .riff-action { min-height: 32px }
 
 
-#aula[data-guided="true"] #aula-instruction { max-width: min(100%, 930px); font-weight: 300 }
+#aula[data-guided="true"] #aula-instruction { max-width: min(100%, 930px) }
 
 #aula[data-guided="true"] #aula-tab { margin-bottom: 0 }
 #aula[data-guided="true"] .aula-footer > .aula-nav { padding-block: 6px 10px }
-#aula[data-guided="true"] #speed { --track-fill: linear-gradient(#c600ff,#c600ff) }
-#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"]) { box-shadow: 0 0 0 calc(3 * var(--u)) #c600ff }
-#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"]) img { display: none }
-#aula[data-guided="true"] #aula-player .icon:is([aria-pressed="true"],[aria-expanded="true"])::before {
-  content: ''; width: 100%; height: 100%; background: #c600ff;
-  mask: var(--player-icon) center / contain no-repeat;
+
+#guitar-reading-controls .player { background: none; padding: 0 }
+#guitar-reading-controls .controls {
+  display: flex; justify-content: center; gap: clamp(12px, 1.5vw, 24px);
 }
+#guitar-reading-controls :is(.progress, .transport, .utilities > button:not(#mic)) { display: none }
+#guitar-reading-controls .utilities { position: relative }
+#guitar-reading-controls :is(#mic, #play)::after, #guitar-reading-controls #play::before { display: none }
+#play[data-tip]:is(:hover, :focus-visible)::before {
+  content: ""; position: absolute; left: 50%; top: 100%; translate: -50% 0;
+  border: 5px solid transparent; border-top-color: #a486ff;
+}
+#play[data-tip]:is(:hover, :focus-visible)::before { top: auto; bottom: 100%; pointer-events: none; z-index: 9 }
 
 #aula[data-free="true"] #aula-player :is(#repeat,[data-panel="volume"],[data-panel="settings"]) { display: grid }
 
@@ -245,11 +320,44 @@
 #aula[data-free="true"] #aula-player .controls { --control-space: calc(30 * var(--u)); gap: var(--control-space) }
 #aula[data-free="true"] #aula-player .control-group { gap: var(--control-space) }
 #aula[data-free="true"] #selection {
-  z-index: 1; top: calc(40 * var(--tab-u)); height: var(--stave);
+  z-index: 1; top: calc(40 * var(--tab-u) + var(--gp-space, 0px)); height: var(--stave);
   background: #8c65ff20; border-color: #a181ff85;
 }
 #practice-calibration { margin: 0 0 12px; border: 1px solid #494949; border-radius: 5px; padding: 8px }
 #practice-calibration > summary { cursor: pointer }
+#practice-more-toggle { display: none }
+.riff-compact #aula[data-free="true"] #aula-player .controls {
+  display: grid; grid-template-columns: 1fr auto auto auto auto 1fr; gap: clamp(7px, 3vw, 18px);
+}
+.riff-compact #aula[data-free="true"] #aula-player :is(.transport, .utilities, .speed) { display: contents }
+.riff-compact #aula[data-free="true"] #aula-player :is(#metro, #free-note-wait, #mic, #aula-player-collapse, .utilities > [data-panel]:not(#practice-more-toggle)) { display: none }
+.riff-compact #aula[data-free="true"] #aula-player #preset { grid-column: 2; width: 54px }
+.riff-compact #aula[data-free="true"] #aula-player #play { grid-column: 3; width: 52px; height: 52px }
+.riff-compact #aula[data-free="true"] #aula-player #repeat { grid-column: 4; width: 46px }
+.riff-compact #aula[data-free="true"] #aula-player :is(#preset, #repeat) { height: 44px }
+.riff-compact #aula[data-free="true"] #practice-more-toggle {
+  display: grid; grid-column: 5; place-content: center; gap: 5px;
+  width: 44px; height: 44px; padding: 0; background: transparent;
+}
+#practice-more {
+  width: min(360px, calc(100vw - 28px)); padding: 10px;
+  background: var(--bar); border: 1px solid #554861; border-radius: 12px; font-size: 16px;
+}
+#practice-more:not([hidden]) { animation: learn-reveal .2s ease-out both }
+.practice-more-group + .practice-more-group { border-top: 1px solid #554861; padding-top: 6px; margin-top: 6px }
+.practice-more-group > button, .practice-more-group summary {
+  display: flex; align-items: center; justify-content: space-between;
+  width: 100%; min-height: 44px; padding: 7px 10px;
+  border-radius: 6px; background: transparent; text-align: left; cursor: pointer;
+}
+.practice-more-group :is(button, summary):is(:hover, :focus-visible) { background: #332848 }
+.practice-more-group > button[aria-pressed="true"] { color: #d9c6ff }
+.practice-more-group > button[aria-pressed="true"]::after { content: '✓' }
+.practice-more-group summary::-webkit-details-marker { display: none }
+.practice-more-group summary::after { content: '+' }
+.practice-more-group details[open] summary::after { content: '−' }
+#practice-more-speed, #practice-more-volume { padding: 5px 10px 12px }
+#practice-more-speed input { display: block; width: 100% }
 #practice-calibration[open] > summary { margin-bottom: 8px }
 #input-calibration > label { display: grid; gap: 5px; margin-bottom: 10px }
 @media(max-width: 840px) {

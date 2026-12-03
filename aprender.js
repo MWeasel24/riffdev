@@ -20,6 +20,17 @@ function learnText(value) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 }
 
+function setLearnCopy(element, text, emphasisColor) {
+  element.replaceChildren(...(text ?? '').split('**').map((part, index) => {
+    if (index % 2 === 0) return part;
+    const emphasis = document.createElement('strong');
+    emphasis.textContent = part;
+    const color = emphasisColor?.(part);
+    if (color) emphasis.style.setProperty('--lesson-keyword', color);
+    return emphasis;
+  }));
+}
+
 function learnIds(items, label) {
   if (!Array.isArray(items)) throw new Error(label + ' deve ser uma lista.');
   const ids = new Set();
@@ -61,6 +72,7 @@ function loadLearnCatalog() {
           const stages = learnIds(lesson.etapas ?? [], 'Etapas');
           for (const item of [lesson, ...stages]) {
             if (item.imagem) item.previewImage = learnAsset(source, item.imagem).href;
+            if (item.capa) item.cover = learnAsset(source, item.capa).href;
           }
           const steps = stages.flatMap(stage => {
             const parts = stage.partes ? learnIds(stage.partes, 'Partes') : [stage];
@@ -83,6 +95,10 @@ function learnPlayerLink(lesson, step = lesson.steps[0]?.id) {
   return '#aula/' + lesson.key + '/' + (step ?? '');
 }
 
+function learnStepIndex(lesson, id) {
+  return Math.max(0, lesson.steps.findIndex(step => step.id === id || step.stageId === id));
+}
+
 async function loadLearnLesson(moduleId, lessonId) {
   await loadLearnCatalog();
   const module = learnModules.find(item => item.id === moduleId);
@@ -91,13 +107,15 @@ async function loadLearnLesson(moduleId, lessonId) {
   if (lesson.interface === 'introducao') return { lesson, module };
   const screens = await Promise.all(lesson.steps.map(async step => {
     const mode = { 'nota-por-nota': 'wait', 'corrido': 'continuous' }[step.modo];
-    if ((step.modo || step.tab || step.compassos) && !mode) throw new Error('Modo inválido em ' + step.id + '.');
+    if ((step.modo || step.tab || step.tabModelo || step.compassos) && !mode) throw new Error('Modo inválido em ' + step.id + '.');
     const demo = step.demonstracao;
     const validNote = (string, fret) => Number.isInteger(string) && string >= 1 && string <= 6 &&
       Number.isInteger(fret) && fret >= 0 && fret <= 36;
     if (demo && !validNote(demo.corda, demo.casa)) throw new Error('Demonstração inválida em ' + step.id + '.');
     let chart;
-    if (step.tab) {
+    if (step.tabModelo === 'cordas-soltas') {
+      chart = readingLessonChart(true, Boolean(step.exercicio));
+    } else if (step.tab) {
       const url = learnAsset(lesson.source, step.tab);
       const response = await fetch(url);
       if (!response.ok) throw new Error('Não foi possível carregar a tab de ' + step.id + '.');
@@ -141,27 +159,73 @@ function loadFreePractice() {
       .map(lesson => ({module,lesson})));
     const screens = [];
     for (const {module,lesson} of lessons) {
-      if (lesson.interface === 'introducao') {
-        const reading = lesson.steps.find(step => step.id === 'lendo-a-tablatura/cordas');
-        if (reading) screens.push({
-          chart: readingTabChart(), stageTitle: 'Lendo a tablatura', text: reading.texto, mode: 'continuous', fret: 0
-        });
-        continue;
-      }
+      const reading = lesson.steps.find(step => step.id === 'notas-na-tablatura/cordas-soltas');
+      if (reading) screens.push({
+        chart: readingTabChart(), stageTitle: reading.stageTitle, text: reading.texto.replaceAll('**', ''), mode: 'continuous', fret: 0
+      });
+      if (lesson.interface === 'introducao') continue;
       const content = await loadLearnLesson(module.id,lesson.id);
-      for (const stage of content.screens.filter(screen => screen.mode)) {
+      for (const stage of content.screens.filter(screen => screen.mode && !screen.exercicio)) {
         screens.push({...stage,mode:'continuous',dicaMs:undefined,contagem:undefined,
           text:stage.contagem ? 'Toque a Mi grave solta uma vez por batida.' :
             stage.mode === 'wait' ? 'Toque as cordas soltas indicadas na tablatura.' : stage.text});
       }
     }
-    const initial = Math.max(0,screens.findIndex(screen => screen.id === 'conhecendo'));
-    return {free:true,lesson:{key:'pratica-livre',interface:'pratica-guiada'},screens,initial};
+    try {
+      const response = await fetch('conteudo/ritmo.gp');
+      if (!response.ok) throw new Error('Arquivo Ritmo indisponível.');
+      const chart = importGuitarPro(new Uint8Array(await response.arrayBuffer()), 'ritmo.gp');
+      chart.title = 'Ritmo';
+      screens.push({chart, stageTitle:'Ritmo', text:'', mode:'continuous', fret:0});
+    } catch (error) {
+      console.warn('Não foi possível carregar a tablatura Ritmo.', error);
+    }
+    return {free:true,lesson:{key:'pratica-livre',interface:'pratica-guiada'},screens,initial:0};
   }).catch(error => { freePracticePromise = null; throw error; });
   return freePracticePromise;
 }
 
-function learnDone(lesson) { return learnProgress.done.includes(lesson.key); }
+function learnExerciseDone(lesson, exercise) {
+  return learnProgress.exercises?.includes(lesson.key + '/' + exercise) ?? false;
+}
+
+function completeLearnExercise(lesson, exercise) {
+  if (learnExerciseDone(lesson, exercise)) return;
+  (learnProgress.exercises ??= []).push(lesson.key + '/' + exercise);
+  saveLearnProgress();
+}
+
+function resetLearnExercise(lessonKey, exerciseKey) {
+  if (!learnProgress.exercises?.includes(exerciseKey)) return;
+  learnProgress.exercises = learnProgress.exercises.filter(key => key !== exerciseKey);
+  learnProgress.done = learnProgress.done.filter(key => key !== lessonKey);
+  saveLearnProgress();
+}
+
+function learnStageExercises(lesson, stageId) {
+  return lesson.steps.filter(step => step.stageId === stageId && step.exercicio);
+}
+
+function learnStageDone(lesson, stageId) {
+  const exercises = learnStageExercises(lesson, stageId);
+  if (exercises.length) return exercises.every(step => learnExerciseDone(lesson, step.exercicio));
+  return Boolean(learnProgress.stages?.includes(lesson.key + '/' + stageId)) ||
+    (learnProgress.done.includes(lesson.key) && !lesson.steps.some(step => step.exercicio));
+}
+
+function completeLearnStage(lesson, stageId) {
+  if (learnStageExercises(lesson, stageId).length || learnStageDone(lesson, stageId)) return;
+  (learnProgress.stages ??= []).push(lesson.key + '/' + stageId);
+  saveLearnProgress();
+}
+
+function learnRequiredStagesDone(lesson) {
+  return lesson.stages.filter(stage => !stage.emBreve).every(stage => learnStageDone(lesson, stage.id));
+}
+
+function learnDone(lesson) {
+  return learnProgress.done.includes(lesson.key) && learnRequiredStagesDone(lesson);
+}
 function learnResume(lesson) {
   if (learnDone(lesson) || learnProgress.resume?.key !== lesson.key) return null;
   const step = learnProgress.resume.step;
@@ -183,8 +247,9 @@ function rememberLearnLesson(screen) {
   saveLearnProgress();
 }
 
-function completeLearnLesson() {
-  const key = aula.content.lesson.key;
+function completeLearnLesson(lesson = aula.content.lesson) {
+  if (!learnRequiredStagesDone(lesson)) return;
+  const key = lesson.key;
   if (!learnProgress.done.includes(key)) learnProgress.done.push(key);
   learnProgress.resume = null;
   saveLearnProgress();
@@ -230,17 +295,17 @@ function renderLearnCatalog() {
     <h2>MÓDULOS</h2>
     <div class="learn-grid">${learnModules.map((module, index) => {
       const lessons = module.lessons.filter(lesson => lesson.available);
+      const totalMinutes = lessons.reduce((total, lesson) => total + (Number(lesson.minutos) || 0), 0);
       const done = lessons.filter(learnDone).length;
       const resume = lessons.find(learnResume);
       const status = !lessons.length ? 'Em breve' : done === lessons.length ? '<b>✓</b>Concluído' : resume || done ? '<i></i>Em andamento' : 'A fazer';
       const tone = { 'Iniciante': 1, 'Intermediário': 2, 'Avançado': 3, 'Expert': 4 }[module.level] ?? 1;
-      const time = lessons.reduce((sum, lesson) => sum + (Number(lesson.minutos) || 0), 0);
       return `<article class="learn-card tone-${tone}" style="--order:${index}">
         <div class="learn-card-heading">
           <h3><span>${index + 1}</span><a href="#aprender/${module.slug}">${learnText(module.name)}</a></h3>
           <div class="learn-status">${status}</div>
         </div>
-        <div class="learn-badges"><span class="learn-badge difficulty">${learnText(module.level)}</span>${lessons.length ? learnBadge('📚', lessons.length + (lessons.length === 1 ? ' aula disponível' : ' aulas disponíveis')) : ''}${time ? learnBadge('⏱️', time + ' min') : ''}</div>
+        <div class="learn-badges"><span class="learn-badge difficulty">${learnText(module.level)}</span>${lessons.length ? learnBadge('📚', lessons.length + (lessons.length === 1 ? ' aula disponível' : ' aulas disponíveis')) : ''}${totalMinutes ? learnBadge('⏱️', totalMinutes + ' min') : ''}</div>
         <p>${learnText(module.summary)}</p>
         ${lessons.length ? `<div>Aulas – ${done}/${lessons.length}</div>${learnModuleBars(lessons)}` : ''}
         <div class="learn-actions">${resume
@@ -257,29 +322,25 @@ function renderLearnOutline(module) {
     const done = learnDone(lesson);
     const row = `<b>${index + 1}</b><span>${learnText(lesson.titulo)}</span>${done ? '<i class="learn-check" aria-label="Concluída">✓</i>' : ''}`;
     const href = root + '/' + lesson.id;
-    if (!lesson.stages.length || lesson.available) {
-      return `<a class="learn-row${done ? ' done' : ''}" data-lesson-index="${index}" href="${href}">${row}${learnRowChevron('right')}</a>`;
+    if (!lesson.stages.length) {
+      const player = lesson.available ? ` data-compact-player="${learnPlayerLink(lesson, learnResume(lesson) ?? lesson.steps[0]?.id)}"` : '';
+      return `<a class="learn-row${done ? ' done' : ''}" data-lesson-index="${index}" href="${href}"${player}>${row}${learnRowChevron('right')}</a>`;
     }
     return `<details class="learn-group" data-lesson-index="${index}">
       <summary class="learn-row" data-lesson="${href}/${lesson.stages[0].id}">${row}${learnRowChevron('down')}</summary>
       <div class="learn-stages">${lesson.stages.map((stage, step) => {
-        return `<a href="${href}/${stage.id}" data-stage="${step}">
+        const exercises = learnStageExercises(lesson, stage.id);
+        const completed = learnStageDone(lesson, stage.id);
+        const entry = lesson.steps.find(item => item.stageId === stage.id);
+        const player = lesson.available && entry ? ` data-compact-player="${learnPlayerLink(lesson, entry.id)}"` : '';
+        return `<a href="${href}/${stage.id}" data-stage="${step}"${player}>
           <i class="learn-dot"></i><span>${index + 1}.${step + 1}</span><span>${learnText(stage.titulo)}</span>
+          ${completed ? '<i class="learn-check" aria-label="Etapa concluída" title="Etapa concluída">✓</i>' :
+            exercises.length ? '<small class="learn-exercise-pending">Etapa pendente</small>' : ''}
         </a>`;
       }).join('')}</div>
     </details>`;
   }).join('')}</nav>`;
-}
-
-function learnPreview(label, content) {
-  return `<details class="learn-preview">
-    <summary aria-label="${label}">
-    <svg viewBox="0 0 150 150" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
-      <rect x="2" y="2" width="146" height="146" rx="20"/>
-      <path d="M48 47Q48 38 56 41L107 74Q113 79 107 83L56 115Q48 118 48 109Z" stroke-linejoin="round"/>
-    </svg>
-    </summary><div class="learn-preview-content">${content}</div>
-  </details>`;
 }
 
 function renderLearnModule(module, index) {
@@ -299,6 +360,10 @@ function showLearnSelection(moduleContent, module, path) {
   const lesson = module.lessons[lessonIndex];
   const stageIndex = Math.max(0, lesson.stages.findIndex(stage => stage.id === path[3]));
   const stage = path[3] || !lesson.available ? lesson.stages[stageIndex] ?? lesson : lesson;
+  const resume = stage === lesson ? learnResume(lesson) : null;
+  const selectedStep = stage === lesson ? lesson.steps[0] : lesson.steps.find(step => step.stageId === stage.id);
+  const exercise = stage === lesson ? null : learnStageExercises(lesson, stage.id)[0];
+  const canRestart = exercise?.exercicio && learnExerciseDone(lesson, exercise.exercicio);
   const detail = moduleContent.querySelector('.learn-lesson');
   const selection = lessonIndex + '/' + (stage === lesson ? 'aula' : stageIndex);
   if (detail.dataset.selection === selection) return;
@@ -311,25 +376,25 @@ function showLearnSelection(moduleContent, module, path) {
     else if (active) row.setAttribute('aria-current', 'true');
     else row.removeAttribute('aria-current');
     row.querySelectorAll('[data-stage]').forEach(link => {
-      if (active && Number(link.dataset.stage) === stageIndex) link.setAttribute('aria-current', 'step');
+      if (active && stage !== lesson && Number(link.dataset.stage) === stageIndex) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
     });
   });
   detail.innerHTML = `<div class="learn-stage-enter">
       <div class="learn-lesson-heading">
         <h2 id="learn-selection-title">Aula ${lessonIndex + 1} – ${stage !== lesson ? 'Etapa ' + (stageIndex + 1) + ' de ' + lesson.stages.length : learnText(lesson.titulo)}</h2>
-        ${stage.minutos ? learnBadge('⏱️', Number(stage.minutos) + ' min') : ''}
+        ${lesson.minutos ? learnBadge('⏱️', Number(lesson.minutos) + ' min') : ''}
       </div>
       <p class="learn-lesson-summary">${learnText(stage.descricao ?? stage.texto ?? stage.titulo)}</p>
-      <div class="learn-media${stage.exemplo ? '' : ' single'}">
-        ${learnPreview('Ver prévia da aula', stage.previewImage ?
-          `<img src="${learnText(stage.previewImage)}" alt="${learnText(stage.imagemAlt)}">` :
-          '<img src="assets/aula-braco.webp" alt="Braço da guitarra com seis cordas">')}
-        ${stage.exemplo ? learnPreview('Ver prévia do exercício', '<p>' + learnText(stage.exemplo) + '</p>') : ''}
-      </div>
+      <figure class="learn-lesson-cover">
+        <img src="${learnText(stage.cover ?? lesson.cover ?? stage.previewImage ?? 'assets/aula-braco.webp')}"
+          alt="${learnText(stage.capaAlt ?? lesson.capaAlt ?? stage.imagemAlt ?? 'Braço da guitarra com seis cordas')}">
+      </figure>
       <div class="learn-actions">${!lesson.available ? '<span class="learn-preview-status">Prévia · Aula em breve</span>' :
-        `${lesson.steps.some(step => step.modo) ? `<a class="learn-button" href="${learnPlayerLink(lesson, lesson.steps.find(step => step.modo).id)}" data-learn-player>Pular para o exercício <span>→</span></a>` : ''}
-        <a class="learn-button primary" href="${learnPlayerLink(lesson, learnResume(lesson) ?? lesson.steps[0].id)}" data-learn-player>${learnResume(lesson) === null ? 'Assistir à aula' : 'Continuar aula'} <span>→</span></a>`}
+        `${exercise ? `<a class="learn-button" href="${learnPlayerLink(lesson, exercise.id)}" data-learn-player${canRestart ?
+          ` data-restart-lesson="${learnText(lesson.key)}" data-restart-exercise="${learnText(lesson.key + '/' + exercise.exercicio)}"` : ''}>
+          ${canRestart ? 'Refazer exercício' : 'Ir para o exercício'} <span>→</span></a>` : ''}
+        <a class="learn-button primary" href="${learnPlayerLink(lesson, resume ?? selectedStep?.id)}" data-learn-player>${resume ? 'Continuar aula' : stage === lesson ? 'Assistir à aula' : 'Abrir etapa'} <span>→</span></a>`}
       </div></div>`;
 }
 
@@ -362,7 +427,7 @@ async function renderLearnPage(hash) {
   content.hidden = index >= 0;
   moduleContent.hidden = index < 0;
   if (index >= 0) {
-    const moduleState = JSON.stringify([index, learnProgress.done, learnProgress.resume]);
+    const moduleState = JSON.stringify([index, learnProgress.done, learnProgress.resume, learnProgress.exercises, learnProgress.stages]);
     const newModule = leavingCatalog || moduleContent.dataset.module !== moduleState;
     if (newModule) {
       moduleContent.innerHTML = renderLearnModule(learnModules[index], index);
@@ -387,13 +452,94 @@ document.getElementById('aprender').addEventListener('click', event => {
     panel.querySelector('summary').focus({ preventScroll: true });
   }
   const row = event.target.closest('summary[data-lesson]');
+  if (row && window.riffCompactLayout.matches) return;
   if (row && !row.classList.contains('active') && !row.parentElement.open) {
     event.preventDefault();
     location.hash = row.dataset.lesson;
   }
-  if (event.target.closest('[data-learn-player]')) {
+  const direct = window.riffCompactLayout.matches ? event.target.closest('[data-compact-player]') : null;
+  const playerLink = direct ?? event.target.closest('[data-learn-player]');
+  if (playerLink && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (playerLink.dataset.restartExercise) {
+      resetLearnExercise(playerLink.dataset.restartLesson, playerLink.dataset.restartExercise);
+    }
     const inModule = location.hash.startsWith('#aprender/');
     learnReturnHash = inModule ? location.hash : '#aprender';
     learnModuleScroll = inModule ? window.scrollY : null;
+    if (direct) {
+      event.preventDefault();
+      location.hash = direct.dataset.compactPlayer;
+    }
   }
+});
+
+const techniqueGuide = [
+  ['sustain', 'Ligadura de duração', 'As casas entre parênteses continuam soando. Deixe as notas sustentarem sem palhetar de novo.'],
+  ['vibrato', 'Vibrato', 'Oscile a corda com movimentos pequenos e regulares enquanto a nota soa.'],
+  ['hammer', 'Hammer-on', 'Toque a primeira nota e pressione a casa mais alta com outro dedo para fazê-la soar sem outra palhetada.'],
+  ['pull', 'Pull-off', 'Mantenha a casa mais baixa pressionada. Depois de tocar a nota mais alta, puxe levemente a corda ao soltar o dedo.'],
+  ['tapping', 'Tapping', 'Bata na casa indicada com um dedo da mão da palheta. Combine o ataque com os ligados indicados na tab.'],
+  ['slide', 'Slide', 'Toque a nota e deslize o dedo até a casa indicada, mantendo a pressão sobre a corda.'],
+  ['bend_release', 'Bend e release', 'Estique a corda até atingir a altura indicada e volte à altura original enquanto a nota ainda soa.'],
+  ['pre_bend', 'Pre-bend', 'Estique a corda até a altura indicada antes de palhetar.'],
+  ['mute', 'Notas abafadas', 'Encoste os dedos nas cordas sem pressionar até os trastes. Palhete para gerar um som percussivo.'],
+  ['palm_mute', 'Palm muting', 'Apoie de leve a lateral da mão da palheta perto da ponte. Mantenha o abafamento até o fim da linha de P.M.'],
+  ['harmonic', 'Harmônico natural', 'Toque de leve sobre o traste indicado e palhete. Solte o dedo sem pressionar a corda contra o braço.'],
+  ['p_harmonic', 'Pinch harmonic', 'Logo depois de palhetar, encoste de leve a lateral do polegar na mesma corda para destacar um harmônico agudo.'],
+  ['tremolo', 'Tremolo picking', 'Alterne palhetadas para cima e para baixo rapidamente na mesma nota.'],
+  ['whammy', 'Alavanca', 'Siga a direção da linha e o intervalo indicado. No exemplo, a altura desce dois semitons e volta à nota original.']
+];
+
+function renderTechniqueGuide() {
+  const cards = $('guide-cards');
+  if (cards.childElementCount) return;
+  for (const [file, title, copy] of techniqueGuide) {
+    const card = node('article', 'learn-card');
+    const example = node('img');
+    example.src = 'assets/tecnicas/' + file + '.png';
+    example.alt = 'Exemplo de ' + title + ' na tablatura do RIFF.';
+    example.loading = 'lazy';
+    card.append(node('h2', '', title), example, node('p', '', copy));
+    cards.append(card);
+  }
+}
+
+const toolsMenu = document.getElementById('tools-menu');
+const siteMenuToggle = document.getElementById('riff-menu-toggle');
+const siteMenu = document.getElementById('riff-menu');
+function setSiteMenu(open) {
+  siteMenuToggle.setAttribute('aria-expanded', String(open));
+  if (!open) toolsMenu.open = false;
+}
+siteMenuToggle.onclick = () => setSiteMenu(siteMenuToggle.getAttribute('aria-expanded') === 'false');
+window.riffCompactLayout.addEventListener('change', () => setSiteMenu(false));
+window.addEventListener('hashchange', () => {
+  if (window.riffCompactLayout.matches) setSiteMenu(false);
+});
+siteMenu.addEventListener('click', event => {
+  if (window.riffCompactLayout.matches && event.target.closest('a')) setSiteMenu(false);
+});
+document.addEventListener('pointerdown', event => {
+  if (!siteMenu.contains(event.target) && !siteMenuToggle.contains(event.target) &&
+      siteMenuToggle.getAttribute('aria-expanded') === 'true') setSiteMenu(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || siteMenuToggle.getAttribute('aria-expanded') !== 'true') return;
+  if (toolsMenu.open) return;
+  setSiteMenu(false);
+  siteMenuToggle.focus();
+});
+const toolsSummary = toolsMenu.querySelector('summary');
+toolsSummary.insertAdjacentHTML('beforeend', learnRowChevron('down'));
+toolsMenu.addEventListener('click', event => {
+  if (event.target.closest('a')) toolsMenu.open = false;
+});
+toolsMenu.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !toolsMenu.open) return;
+  if (window.riffCompactLayout.matches) event.stopPropagation();
+  toolsMenu.open = false;
+  toolsSummary.focus();
+});
+document.addEventListener('pointerdown', event => {
+  if (!toolsMenu.contains(event.target)) toolsMenu.open = false;
 });

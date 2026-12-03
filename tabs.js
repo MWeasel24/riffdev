@@ -14,3 +14,14 @@ function readingTabChart() {
   }));
   return { title: 'Cordas soltas', bpm: 75, tracks:[{name:'Guitarra',tuning:standard,midi:standardMidi,bars}] };
 }
+
+function readingLessonChart(demo, exercise = false) {
+  const bars = Array.from({ length: readingOpenStrings.length / 2 }, (_, bar) => ({
+    notes: demo ? [note(0, readingOpenStrings[bar * 2], 0), note(2, readingOpenStrings[bar * 2 + 1], 0)] : []
+  }));
+  if (exercise) bars.push({ notes: [note(0, 5, 0)] });
+  return { title: demo ? 'Notas na tablatura' : 'Lendo a tablatura', bpm: 60, tracks: [{
+    name: 'Guitarra', tuning: standard, midi: standardMidi,
+    bars
+  }] };
+}

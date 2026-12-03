@@ -1,8 +1,5 @@
 {
   "modulos": [
-    {"id":"primeiros-passos","titulo":"Primeiros passos","dificuldade":"Iniciante","descricao":"Leia a tablatura e toque suas primeiras notas, das cordas soltas ao pulso contínuo.","arquivo":"primeiros-passos/modulo.json"},
-    {"id":"ritmo-e-passagens","titulo":"Ritmo e passagens","dificuldade":"Intermediário","descricao":"Siga o pulso e pratique passagens entre notas e cordas."},
-    {"id":"tecnicas-avancadas","titulo":"Técnicas Avançadas","dificuldade":"Avançado","descricao":"Explore articulações e aprenda a dar mais expressão às notas."},
-    {"id":"solos","titulo":"Solos","dificuldade":"Expert","descricao":"Junte as técnicas em frases, licks e solos completos."}
+    {"id":"primeiros-passos","titulo":"Primeiros passos","dificuldade":"Iniciante","descricao":"Leia a tablatura e toque suas primeiras notas, das cordas soltas ao pulso contínuo.","arquivo":"primeiros-passos/modulo.json"}
   ]
 }

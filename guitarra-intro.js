@@ -3,6 +3,7 @@ import {
   PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Vector3, WebGLRenderer
 } from 'three';
 import { GLTFLoader } from './assets/vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { createAulaNeck } from './braco-3d.js';
 
 const get = id => document.getElementById(id);
 const screen = get('guitar-intro');
@@ -11,7 +12,7 @@ const points = get('guitar-intro-points');
 const detail = get('guitar-intro-detail');
 const status = get('guitar-intro-status');
 const tuningLesson = get('guitar-tuning-lesson');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const motionReduced = window.riffMotionReduced;
 const purple = '#c47dff';
 const indexed = (count, name) => Array.from({length: count}, (_, index) => name(index));
 const parts = [
@@ -36,10 +37,6 @@ let hovered;
 let locked;
 let drag;
 let animation;
-const sideways = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), Math.PI);
-const upright = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), Math.PI/2);
-let readingPose = false;
-let readingReturnTimer;
 const front = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), .78);
 const closeUp = new Quaternion().setFromAxisAngle(new Vector3(0,1,0), 1.11);
 const target = new Vector3();
@@ -106,7 +103,7 @@ function moveTo(rotation, position, distance) {
 async function mountModel() {
   const {scene: guitar} = await new GLTFLoader().loadAsync('./assets/home-guitarra.glb');
   const renderer = new WebGLRenderer({alpha:true, antialias:true, powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, window.riffCompactLayout.matches ? 1 : 1.5));
   const camera = new PerspectiveCamera(33, 1, .03, 100);
   camera.up.set(0,0,-1);
   const scene = new Scene();
@@ -161,7 +158,6 @@ async function mountModel() {
 
   canvas.addEventListener('pointerdown', event => {
     if (locked || event.button !== 0 || drag) return;
-    clearTimeout(readingReturnTimer);
     animation = null;
     hovered = null;
     drag = {id:event.pointerId, x:event.clientX, y:event.clientY};
@@ -178,11 +174,10 @@ async function mountModel() {
   canvas.addEventListener('lostpointercapture', event => {
     if (drag?.id !== event.pointerId) return;
     drag = null;
-    if (readingPose) readingReturnTimer = setTimeout(() => moveTo(sideways,target.clone(),9.5),1000);
   });
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
-    if (readingPose || locked) return;
+    if (locked) return;
     animation = null;
     model.distance = Math.min(32, Math.max(3, model.distance * Math.exp(event.deltaY * .001)));
   }, {passive:false});
@@ -199,23 +194,22 @@ function resetFullModel() {
   target.set(0,0,0);
   model.offset = 0;
   model.distance = 15;
-  model.pivot.quaternion.copy(readingPose ? upright : front);
-  points.hidden = readingPose;
-  if (readingPose) moveTo(sideways,target.clone(),9.5);
+  model.pivot.quaternion.copy(front);
+  points.hidden = false;
 }
 
 function draw(time) {
   if (screen.hidden || !model) { frame = 0; return; }
   const {renderer,camera,scene,pivot} = model;
   if (animation) {
-    const progress = reduced.matches ? 1 : Math.min(1, (time-animation.start)/500);
+    const progress = motionReduced() ? 1 : Math.min(1, (time-animation.start)/500);
     const easing = 1-Math.pow(1-Math.max(0,progress),3);
     pivot.quaternion.slerpQuaternions(animation.fromRotation, animation.toRotation, easing);
     target.lerpVectors(animation.fromTarget, animation.toTarget, easing);
     model.distance = animation.fromDistance + (animation.toDistance-animation.fromDistance)*easing;
     if (progress === 1) {
       animation = null;
-      if (!locked && !readingPose) points.hidden = false;
+      if (!locked) points.hidden = false;
     }
   }
   const width = view.clientWidth;
@@ -226,14 +220,15 @@ function draw(time) {
     model.height = height;
     camera.aspect = width/height;
   }
-  const distance = model.distance * Math.max(1, (readingPose ? 1.12 : .85) / camera.aspect);
+  const distance = model.distance * Math.max(1, .85 / camera.aspect);
   camera.position.copy(target).add(new Vector3(0,distance,0));
   camera.lookAt(target);
   // Leave space for the description without shrinking the model canvas.
-  const offset = locked ? (width > 650 ? width*.18 : width*.02) : 0;
+  const compact = window.riffCompactLayout.matches;
+  const offset = !locked ? 0 : !compact ? width*.18 : locked === parts[0] ? -width*.13 : 0;
   const previousOffset = model.offset ?? 0;
-  model.offset = reduced.matches || Math.abs(offset-previousOffset) < .5 ? offset : previousOffset + (offset-previousOffset)*.22;
-  camera.setViewOffset(width,height,model.offset,locked && width <= 650 ? height*.08 : 0,width,height);
+  model.offset = motionReduced() || Math.abs(offset-previousOffset) < .5 ? offset : previousOffset + (offset-previousOffset)*.22;
+  camera.setViewOffset(width,height,model.offset,locked && compact ? height*.12 : 0,width,height);
   camera.updateMatrixWorld();
 
   const active = locked ?? hovered;
@@ -248,9 +243,9 @@ function draw(time) {
     const pulse = Math.floor(time / 390);
     const selected = sequence?.[pulse % sequence.length];
     part.meshes.forEach((group,index) => {
-      const on = part === active && (!sequence || reduced.matches || selected === index);
+      const on = part === active && (!sequence || motionReduced() || selected === index);
       const color = part.colors?.[index] ?? purple;
-      const strength = reduced.matches ? 1 : .72 + .28 * Math.sin(time * .012);
+      const strength = motionReduced() ? 1 : .72 + .28 * Math.sin(time * .012);
       for (const {material, initial, emissive, intensity, plane} of group) {
         if (plane) material.opacity = on ? .59 * strength : 0;
         else {
@@ -286,16 +281,21 @@ const tuningMic = get('tuning-lesson-mic');
 let liveTuning;
 let micRequest = 0;
 
-function paintTuning(step, cents, confirmation, pulse = 1) {
+function paintTuning(step, cents, confirmation) {
   const targetString = tuningSequence[step];
   const needle = get('tuning-lesson-needle');
   drawTunerDial(get('tuning-lesson-cents'),needle,get('tuning-lesson-note'),standard[targetString] ?? '✓',cents);
   get('tuning-lesson-fill').style.transform = 'scaleX(' + confirmation + ')';
-  tuningStrings.forEach(({ring,paths},index) => {
+  paintTuningStrings(step, tunerPulseOpacity(performance.now()));
+}
+
+function paintTuningStrings(step, opacity) {
+  const targetString = tuningSequence[step];
+  tuningStrings.forEach(({ring,visual},index) => {
     const active = targetString === index;
-    const tuned = tuningSequence.indexOf(index) < step || (active && confirmation === 1);
-    ring.classList.toggle('is-tuned',tuned);
-    colorTunerString(paths,index,active,.55+.45*pulse);
+    ring.classList.toggle('is-tuned',active || tuningSequence.indexOf(index) < step);
+    ring.style.opacity = active ? opacity : '';
+    colorTunerString(visual,index,active,active ? opacity : 1);
   });
 }
 
@@ -308,29 +308,51 @@ function startTuningLesson(practice) {
   tuningLesson.querySelector('figure').setAttribute('aria-label', practice ?
     'Afinador para praticar com o microfone' : 'Demonstração do afinador em afinação padrão');
   tuningPractice.hidden = !practice;
+  tuningLesson.dataset.practice = String(practice);
   tuningLesson.querySelector(':scope > .tuning-lesson-help').hidden = practice;
   if (practice) {
     liveTuning = { step: 0, held: 0, lastGood: null };
     tuningMic.removeAttribute('aria-busy');
     window.updateIntroMic('',false);
     paintTuning(0,null,0);
+    function animatePractice(now) {
+      if (!liveTuning) return;
+      paintTuningStrings(liveTuning.step, tunerPulseOpacity(now));
+      if (liveTuning.step < tuningSequence.length) tuningFrame = requestAnimationFrame(animatePractice);
+    }
+    tuningFrame = requestAnimationFrame(animatePractice);
     return;
   }
   const duration = 3300;
   const start = performance.now();
   function tick(now) {
+    if (window.riffCompactLayout.matches) {
+      paintLessonTunerExamples(now - start);
+      tuningFrame = requestAnimationFrame(tick);
+      return;
+    }
     const elapsed = Math.max(0,now-start) % (tuningSequence.length * duration);
     const step = Math.floor(elapsed / duration);
     const phase = elapsed % duration;
     const settling = Math.max(0,1-phase / 1800);
     const cents = Math.round(Math.sin(phase / 290 + (step % 2 ? 1 : -1)) * 29 * settling);
     const confirmation = Math.min(1,Math.max(0,(phase-1800)/1050));
-    paintTuning(step,reduced.matches ? 0 : cents,
-      reduced.matches ? Number(confirmation === 1) : confirmation,
-      reduced.matches ? 1 : .58 + .42*Math.cos(phase / 95));
+    paintTuning(step,motionReduced() ? 0 : cents,
+      motionReduced() ? Number(confirmation === 1) : confirmation);
     tuningFrame = requestAnimationFrame(tick);
   }
   tuningFrame = requestAnimationFrame(tick);
+}
+
+let paintTunerExamples;
+function paintLessonTunerExamples(elapsed) {
+  if (!paintTunerExamples) {
+    const cards = get('tuner-help-dialog').querySelector('.tuner-help-grid').cloneNode(true);
+    cards.querySelectorAll('[data-tuner-example]').forEach(example => example.replaceChildren());
+    get('tuning-lesson-examples').append(cards);
+    paintTunerExamples = buildTunerExamples(cards, 'riff-lesson-help');
+  }
+  paintTunerExamples(elapsed, motionReduced());
 }
 
 window.updateIntroMic = (message,active) => {
@@ -395,11 +417,18 @@ let neckPromise;
 let readingNeck;
 let readingFrame;
 let readingTrack;
+let readingMode;
 
 function stopReadingTab() {
-  if (!introTabChart) return;
+  readingMode = null;
   cancelAnimationFrame(readingFrame);
+  readingNeck?.target(null);
   readingNeck?.suspend();
+  releaseReadingChart();
+}
+
+function releaseReadingChart() {
+  if (!introTabChart) return;
   introTabChart = undefined;
   state.track = readingTrack;
   get('player-storage').prepend(highway);
@@ -407,42 +436,98 @@ function stopReadingTab() {
   drawScore();
 }
 
-function startReadingTab() {
-  readingTrack = state.track;
-  state.track = 0;
-  introTabChart = readingTabChart();
-  readingTab.append(highway);
-  drawScore();
-  highway.classList.add('smooth-scroll');
-  drawPlayhead();
+function frameReadingNeck(neck, mode) {
+  if (mode === 'position') return neck.followPhrase(null, null, false);
+  neck.followPhrase(0, 5, false, true, window.riffCompactLayout.matches);
+}
+window.riffCompactLayout.addEventListener('change', () => {
+  if (readingMode && readingNeck) frameReadingNeck(readingNeck, readingMode);
+});
+
+function showReadingPart(mode) {
+  readingMode = mode;
+  readingLesson.dataset.mode = mode;
+  cancelAnimationFrame(readingFrame);
+  const hasTab = mode !== 'position';
+  const demo = mode === 'demo';
+  const exercise = mode === 'exercise';
+  highway.classList.remove('smooth-scroll');
+  readingTab.hidden = !hasTab;
+  readingTab.dataset.mode = mode;
+  readingNeck?.setInteractive(!hasTab);
+  if (hasTab && !exercise && !introTabChart) {
+    readingTrack = state.track;
+    state.track = 0;
+    introTabChart = readingLessonChart(demo);
+    readingTab.append(highway);
+    drawScore();
+    viewport.scrollLeft = 0;
+  }
+
   const notes = [...readingTab.querySelectorAll('.note')];
   const lanes = [...readingTab.querySelectorAll('.lane')];
-  if (!neckPromise) neckPromise = import('./braco-3d.js').then(({createAulaNeck}) => createAulaNeck(readingModel,{ returnDelay: 1000, freeRotation: true, verticalOffset: .065 }))
-    .then(neck => {
-      readingNeck = neck;
-      if (!introTabChart) neck.suspend();
-      else {
-        const highlighted = notes.findIndex(element => element.classList.contains('is-demonstrated'));
-        neck.target({string: readingOpenStrings[Math.max(0,highlighted) % readingOpenStrings.length]+1, fret:0});
-      }
-    }).catch(error => console.error('Falha ao carregar o braço da guitarra.',error));
-  readingNeck?.resume();
-  let last = -1;
+  const bars = introTabChart?.tracks[0].bars ?? [];
+  const events = demo ? bars.flatMap((bar, index) =>
+    bar.notes.map(note => ({ ...note, time: index * 4 + note.beat }))) : [];
+  let active = null;
+  function highlight(target) {
+    active = target;
+    if (target) readingTab.style.setProperty('--reading-string-color', stringColors[target.string]);
+    for (const lane of lanes) {
+      lane.classList.toggle('is-demonstrated', Number(lane.style.getPropertyValue('--string')) === target?.string);
+    }
+    readingNeck?.target(target ? { string: target.string + 1, fret: target.fret } : null);
+  }
+  highlight(null);
+  if (!neckPromise) neckPromise = createAulaNeck(readingModel,{
+    fullGuitar: true, straightOn: true, freeRotation: true, returnDelay: 1000,
+    restingZoom: .72, closeUpZoomScale: .95, verticalOffset: .025
+  }).then(neck => {
+    readingNeck = neck;
+    return neck;
+  }).catch(error => {
+    neckPromise = null;
+    console.error('Falha ao carregar a guitarra.',error);
+  });
+  neckPromise.then(neck => {
+    if (!neck) return;
+    if (readingMode !== mode) {
+      if (!readingMode) neck.suspend();
+      return;
+    }
+    neck.setInteractive(!hasTab);
+    neck.resume();
+    frameReadingNeck(neck, mode);
+    if (exercise) {
+      aula.model = neck;
+      updateAulaTarget(false);
+    } else neck.target(active ? { string: active.string + 1, fret: active.fret } : null);
+  });
+  if (mode !== 'strings' && !demo) return;
+
+  let last = -2;
   const start = performance.now();
   function tick(now) {
-    const beat = (Math.max(0,now-start)/800) % readingOpenStrings.length;
-    const index = Math.floor(beat);
-    viewport.scrollLeft = beatX(reduced.matches ? index : beat)-cursorX();
-    drawPlayhead();
-    if (index !== last) {
-      notes[last]?.classList.remove('is-demonstrated');
-      notes[index]?.classList.add('is-demonstrated');
-      const string = readingOpenStrings[index];
-      readingTab.style.setProperty('--reading-string-color',stringColors[string]);
-      for (const lane of lanes) lane.classList.toggle('is-demonstrated',Number(lane.style.getPropertyValue('--string')) === string);
-      readingNeck?.target({string:string+1,fret:0});
-      readingNeck?.pluck();
-      last = index;
+    const elapsed = Math.max(0, now - start);
+    if (demo) {
+      const beat = (elapsed * introTabChart.bpm / 60000) % (bars.length * 4);
+      const index = events.findIndex(event => beat >= event.time && beat < event.time + .9);
+      viewport.scrollLeft = beatX(motionReduced() ? Math.floor(beat) : beat) - cursorX();
+      drawPlayhead();
+      if (index !== last) {
+        notes[last]?.classList.remove('is-demonstrated');
+        notes[index]?.classList.add('is-demonstrated');
+        highlight(events[index] ?? null);
+        if (active) readingNeck?.pluck();
+        last = index;
+      }
+    } else {
+      const duration = 760;
+      const string = elapsed % duration < 570 ? 5 - Math.floor(elapsed / duration) % 6 : -1;
+      if (string !== last) {
+        highlight(string < 0 ? null : { string });
+        last = string;
+      }
     }
     readingFrame = requestAnimationFrame(tick);
   }
@@ -452,10 +537,12 @@ function startReadingTab() {
 window.setGuitarIntro = data => {
   if (!data) {
     if (screen.hidden) return;
+    get('guitar-skip-dialog').close('cancel');
+    if (aula.hostedExercise) closeAula();
     screen.hidden = true;
+    get('aula').prepend(get('aula-header'));
     cancelAnimationFrame(frame);
     cancelAnimationFrame(tuningFrame);
-    clearTimeout(readingReturnTimer);
     stopReadingTab();
     if (liveTuning) {
       liveTuning = null;
@@ -467,20 +554,33 @@ window.setGuitarIntro = data => {
     hovered = drag = animation = null;
     return;
   }
-  const {lesson,module,exit} = data;
+  if (aula.hostedExercise) closeAula();
+  const {lesson,module,exit,standalone} = data;
   const available = lesson.stages.filter(stage => !stage.emBreve);
   const stage = available.find(item => item.id === data.stage?.split('/')[0]) ?? available[0];
   const steps = lesson.steps.filter(step => !step.emBreve);
   const selected = steps.find(step => step.id === data.stage) ?? steps.find(step => step.stageId === stage.id);
+  const exercise = Boolean(selected.exercicio);
+  screen.dataset.exercise = exercise;
+  const controls = get('guitar-reading-controls');
+  delete get('guitar-reading-copy').dataset.micError;
+  controls.hidden = !exercise;
   const stepIndex = steps.indexOf(selected);
   const index = lesson.stages.indexOf(stage);
+  if (get('aula-header').parentElement !== screen) screen.prepend(get('aula-header'));
+  screen.dataset.stage = stage.id;
   screen.hidden = false;
-  get('guitar-intro-exit').href = exit;
-  get('guitar-intro-number').textContent = 'Módulo ' + (learnModules.indexOf(module)+1) + ' – Aula ' + (module.lessons.indexOf(lesson)+1);
-  get('guitar-intro-title').textContent = stage.titulo;
-  get('guitar-intro-title').focus({preventScroll:true});
-  const stageNav = get('guitar-intro-stages');
-  stageNav.hidden = lesson.stages.length <= 1;
+  const close = get('aula-close');
+  close.href = exit;
+  close.textContent = 'Sair';
+  const heading = get('aula-guided-number');
+  heading.hidden = standalone;
+  heading.textContent = 'Módulo ' + (learnModules.indexOf(module)+1) + ' – Aula ' + (module.lessons.indexOf(lesson)+1);
+  const title = get('aula-title');
+  title.textContent = stage.titulo;
+  title.focus({preventScroll:true});
+  const stageNav = get('aula-guided-stages');
+  stageNav.hidden = standalone || lesson.stages.length <= 1;
   stageNav.style.setProperty('--stage-count',lesson.stages.length);
   stageNav.replaceChildren(...lesson.stages.map((item,number) => {
     const button = document.createElement('button');
@@ -495,36 +595,58 @@ window.setGuitarIntro = data => {
     return button;
   }));
   const next = get('guitar-intro-next');
+  next.closest('footer').hidden = standalone;
   const nextStage = steps[stepIndex+1];
   const final = !nextStage;
+  const following = module.lessons[module.lessons.indexOf(lesson)+1];
   next.disabled = false;
-  next.textContent = final ? 'Próxima aula' : 'Próximo';
+  next.dataset.nextLabel = final ? following ? 'Próxima aula' : 'Concluir' : 'Próximo';
+  updateAulaSkip(exercise && !learnExerciseDone(lesson, selected.exercicio));
   next.classList.toggle('is-final',final);
-  next.onclick = () => {
+  const advance = () => {
+    if (nextStage?.stageId !== stage.id) completeLearnStage(lesson, stage.id);
     if (nextStage) { location.hash = learnPlayerLink(lesson,nextStage.id); return; }
-    if (!learnDone(lesson)) learnProgress.done.push(lesson.key);
-    if (learnProgress.resume?.key === lesson.key) learnProgress.resume = null;
-    saveLearnProgress();
-    const following = module.lessons[module.lessons.indexOf(lesson)+1];
+    completeLearnLesson(lesson);
     location.hash = following?.available ? learnPlayerLink(following) :
       following ? '#aprender/' + module.id + '/' + following.id : exit;
+  };
+  const skipDialog = get('guitar-skip-dialog');
+  skipDialog.onclose = () => {
+    if (!screen.hidden && skipDialog.returnValue === 'skip') advance();
+  };
+  next.onclick = () => {
+    if (exercise && !learnExerciseDone(lesson, selected.exercicio)) {
+      skipDialog.returnValue = '';
+      skipDialog.showModal();
+    } else advance();
   };
   const back = get('guitar-intro-back');
   const previousStage = steps[stepIndex-1];
   back.disabled = !previousStage;
   back.onclick = () => { if (!back.disabled) location.hash = learnPlayerLink(lesson,previousStage.id); };
   const tuning = stage.id === 'afinando-a-guitarra';
-  const reading = stage.id === 'lendo-a-tablatura';
-  const tab = reading && selected.id.endsWith('/cordas');
-  readingPose = reading && !tab;
+  const demo = stage.id === 'notas-na-tablatura';
+  const reading = demo || stage.id === 'lendo-a-tablatura';
   readingLesson.hidden = !reading;
-  readingLesson.querySelector('.guitar-reading-neck').hidden = !tab;
-  readingTab.hidden = !tab;
-  get('guitar-reading-copy').textContent = reading ? selected.texto : '';
+  setLearnCopy(get('guitar-reading-copy'), reading ? selected.texto : '', keyword => {
+    if (keyword === 'corda mais grossa') return stringColors.at(-1);
+    if (keyword === 'mais fina') return stringColors[0];
+  });
   tuningLesson.hidden = !tuning;
-  view.hidden = tuning || tab;
-  view.classList.toggle('is-reading',readingPose);
-  if (tab) { startReadingTab(); return; }
+  view.hidden = tuning || reading;
+  if (reading) {
+    if (exercise) {
+      cancelAnimationFrame(readingFrame);
+      releaseReadingChart();
+      highway.classList.remove('smooth-scroll');
+      aula.content = data;
+      openAula(data.index, { tab: readingTab, controls });
+    }
+    const mode = exercise ? 'exercise' : demo ? 'demo' : selected.id.endsWith('/posicao') ? 'position' :
+      selected.id.endsWith('/cordas') ? 'empty' : 'strings';
+    showReadingPart(mode);
+    return;
+  }
   if (tuning) {
     tuningMic.disabled = false;
     startTuningLesson(selected.id.endsWith('/pratica'));

@@ -2,8 +2,10 @@
   "aulas": [
     {
       "id": "o-inicio",
+      "capa": "capa-o-inicio.jpg",
+      "capaAlt": "Guitarra elétrica vista de frente",
       "titulo": "O início",
-      "descricao": "Conheça as partes da guitarra antes de afinar e ler a tablatura.",
+      "descricao": "Conheça as partes da guitarra e aprenda a afinar o instrumento.",
       "interface": "introducao",
       "minutos": 5,
       "etapas": [
@@ -13,6 +15,8 @@
         },
         {
           "id": "afinando-a-guitarra",
+          "capa": "capa-afinacao.jpg",
+          "capaAlt": "Visor do afinador ao lado do headstock 3D",
           "titulo": "Afinando a guitarra",
           "texto": "Veja como ler o afinador e identificar quando uma corda está afinada.",
           "partes": [
@@ -23,181 +27,61 @@
               "id": "pratica"
             }
           ]
-        },
-        {
-          "id": "lendo-a-tablatura",
-          "titulo": "Lendo a tablatura",
-          "texto": "Relacione as seis linhas da tab às seis cordas da guitarra.",
-          "partes": [
-            {
-              "id": "posicao",
-              "texto": "Olhe para a guitarra deitada de frente, com o braço à esquerda e o corpo à direita."
-            },
-            {
-              "id": "cordas",
-              "texto": "As linhas da tablatura seguem a ordem das cordas da guitarra. A mais fina fica em cima e a mais grossa embaixo."
-            }
-          ]
         }
       ]
     },
     {
       "id": "cordas",
+      "capa": "capa-cordas.jpg",
+      "capaAlt": "Braço da guitarra acima da tablatura com notas de cordas soltas",
       "titulo": "Cordas",
       "interface": "pratica-guiada",
       "minutos": 5,
-      "descricao": "Toque cordas soltas pela tablatura e experimente seguir o metrônomo.",
+      "descricao": "Aprenda a ler a tablatura e pratique as seis cordas soltas.",
       "etapas": [
         {
-          "id": "conhecendo",
-          "titulo": "Uma corda por vez",
-          "texto": "Toque a corda destacada sem apertar nenhuma casa. A tab espera você acertar.",
-          "modo": "nota-por-nota",
-          "bpm": 60,
-          "compassos": [
-            [
-              [
-                0,
-                6,
-                0
-              ],
-              [
-                1,
-                5,
-                0
-              ],
-              [
-                2,
-                4,
-                0
-              ],
-              [
-                3,
-                3,
-                0
-              ]
-            ],
-            [
-              [
-                0,
-                2,
-                0
-              ],
-              [
-                1,
-                1,
-                0
-              ]
-            ]
-          ]
+          "id": "lendo-a-tablatura",
+          "capa": "capa-lendo-tablatura.jpg",
+          "capaAlt": "A mesma corda destacada no braço 3D e na tablatura",
+          "titulo": "Lendo a tablatura",
+          "texto": "Relacione as seis linhas da tab às seis cordas da guitarra.",
+          "partes": [
+            {
+              "id": "posicao",
+              "texto": "Olhe para a guitarra de frente. Nessa posição, as **6 cordas** ficam esticadas na **horizontal**."
+            },
+            {
+              "id": "cordas",
+              "texto": "A barra que apareceu embaixo é uma **tablatura**. Parece com o braço da guitarra, não é?"
+            },
+            {
+              "id": "ordem-das-cordas",
+              "texto": "Cada linha representa uma corda. A linha de baixo é a **corda mais grossa** (grave) e a de cima é a **mais fina** (aguda)."
+            }
+          ],
+          "interface": "introducao"
         },
         {
-          "id": "tocando",
-          "titulo": "Encontre a corda pela tab",
-          "texto": "Use a linha do zero para encontrar a corda. Se precisar, o braço mostra uma dica após alguns segundos.",
-          "modo": "nota-por-nota",
-          "dicaMs": 3000,
-          "bpm": 60,
-          "compassos": [
-            [
-              [
-                0,
-                6,
-                0
-              ],
-              [
-                1,
-                4,
-                0
-              ],
-              [
-                2,
-                1,
-                0
-              ],
-              [
-                3,
-                4,
-                0
-              ]
-            ],
-            [
-              [
-                0,
-                6,
-                0
-              ],
-              [
-                1,
-                1,
-                0
-              ]
-            ]
-          ]
-        },
-        {
-          "id": "exercicio",
-          "titulo": "Toque junto",
-          "texto": "Ligue o microfone para medir seus acertos. Após os dois cliques de contagem, toque a Mi grave solta uma vez por batida.",
-          "modo": "corrido",
-          "contagem": 2,
-          "bpm": 60,
-          "compassos": [
-            [
-              [
-                0,
-                6,
-                0
-              ],
-              [
-                1,
-                6,
-                0
-              ],
-              [
-                2,
-                6,
-                0
-              ],
-              [
-                3,
-                6,
-                0
-              ]
-            ]
+          "id": "notas-na-tablatura",
+          "capa": "capa-cordas.jpg",
+          "titulo": "Notas na tablatura",
+          "interface": "introducao",
+          "partes": [
+            {
+              "id": "cordas-soltas",
+              "texto": "Os números na tablatura mostram qual casa apertar. Quando aparece o **0**, você toca a corda **solta**, sem apertar nada."
+            },
+            {
+              "id": "sua-vez",
+              "interface": "pratica-guiada",
+              "exercicio": "cordas-soltas",
+              "texto": "Sua vez! Toque cada corda **solta** conforme os números **0** forem chegando.",
+              "modo": "nota-por-nota",
+              "tabModelo": "cordas-soltas"
+            }
           ]
         }
       ]
-    },
-    {
-      "id": "casas",
-      "titulo": "Casas",
-      "emBreve": true,
-      "etapas": [
-        {
-          "id": "uma-corda",
-          "titulo": "Uma corda",
-          "minutos": 2,
-          "exemplo": "1–2–3–4 nas primeiras casas"
-        },
-        {
-          "id": "seis-cordas",
-          "titulo": "Todas as cordas",
-          "minutos": 4,
-          "exemplo": "1–2–3–4 nas seis cordas"
-        }
-      ]
-    },
-    {
-      "id": "exercicio-1234",
-      "titulo": "Exercício 1–2–3–4",
-      "emBreve": true,
-      "exemplo": "1–2–3–4 nas primeiras casas"
-    },
-    {
-      "id": "musica-1",
-      "titulo": "Música 1",
-      "emBreve": true
     }
   ]
 }

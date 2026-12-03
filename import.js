@@ -17,12 +17,20 @@ function importGuitarPro(bytes, fileName) {
     const bars = staff.bars.map((bar, index) => {
       const span = timeline[index].quarters;
       const notes = [];
-      const mutes = [];
+      const effects = [];
       for (const voice of bar.voices) for (const beat of voice.beats) {
         const at = beat.playbackStart / 960 / span * 4;
         const length = beat.playbackDuration / 960 / span * 4;
-        if (beat.isRest || beat.isEmpty) continue;
-        if (beat.isPalmMute || beat.notes.some(n => n.isPalmMute)) mutes.push([at, Math.min(4, at + length)]);
+        // Eventos além do fim escrito deste compasso não cabem na linha do tempo do RIFF.
+        if (at >= 4 || length <= 0 || beat.isRest || beat.isEmpty) continue;
+        const palm = beat.isPalmMute || beat.notes.some(n => n.isPalmMute);
+        const vibrato = Math.max(beat.vibrato || 0, ...beat.notes.map(n => n.vibrato || 0));
+        const whammy = beat.whammyBarPoints;
+        if (palm || vibrato || beat.tremoloSpeed || beat.notes.some(n => n.isTrill) || whammy?.length) {
+          effects.push({ at, length: Math.min(length, 4 - at), palm, vibrato,
+            tremolo: beat.tremoloSpeed, trill: beat.notes.some(n => n.isTrill), whammy,
+            string: Math.min(5, ...beat.notes.filter(n => n.string > 0).map(n => 6 - n.string)) });
+        }
         for (const n of beat.notes) {
           if (!n.string || n.string > 6) continue;
           let technique = '';
@@ -46,12 +54,20 @@ function importGuitarPro(bytes, fileName) {
             harmonic: n.harmonicType === 1 ? 2 : undefined,
             continuation: n.isTieDestination,
             legato: Boolean(n.hammerPullOrigin || n.slideOrigin),
-            chord: beat.chord?.name || undefined
+            chord: beat.chord?.name || undefined,
+            gp: {
+              id: n.id, ghost: n.isGhost, harmonic: n.harmonicType,
+              tap: beat.tap || n.isLeftHandTapped, trill: n.isTrill ? n.trillFret : null,
+              hammer: n.hammerPullDestination?.id, slide: target?.id,
+              slideIn: n.slideInType, slideOut: n.slideOutType,
+              slur: n.slurDestination?.id, effectSlur: n.effectSlurDestination?.id,
+              tie: n.tieDestination?.id, bend: n.bendPoints, continuedBend: n.isContinuedBend
+            }
           });
         }
       }
       notes.sort((a, b) => a.beat - b.beat || a.string - b.string);
-      return { notes, mutes, meter: timeline[index].meter };
+      return { notes, effects, meter: timeline[index].meter };
     });
     return [{ name: part.name + (part.staves.length > 1 ? ' ' + (staffIndex + 1) : ''),
       tuning: midi.map(value => names[value % 12]), midi, bars,

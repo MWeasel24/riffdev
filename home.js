@@ -7,9 +7,9 @@ import { GLTFLoader } from './assets/vendor/three/examples/jsm/loaders/GLTFLoade
 const home = document.getElementById('home');
 const hero = home.querySelector('.riff-hero');
 const header = document.getElementById('riff-masthead');
-const nextTitle = document.getElementById('riff-test-title');
+const nextTitle = document.getElementById('riff-faq-title');
 const host = document.getElementById('home-guitar');
-const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionReduced = window.riffMotionReduced;
 let heroVisible = true;
 let scrollFrame = 0;
 
@@ -41,7 +41,7 @@ async function mountGuitar() {
   const { scene: guitar } = await new GLTFLoader().loadAsync(new URL('./assets/home-guitarra.glb', import.meta.url).href);
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, window.riffCompactLayout.matches ? 1 : 1.5));
   const scene = new Scene();
   const camera = new PerspectiveCamera(31, 1, .1, 120);
   camera.up.set(0, 0, -1);
@@ -95,7 +95,7 @@ async function mountGuitar() {
     const projectedHeight = size.x * Math.sin(tiltAngle) + size.z * Math.cos(tiltAngle);
     const halfHeight = Math.max(projectedHeight, projectedWidth * frameHeight / frameWidth) * .331;
     camera.position.set(0, halfHeight / Math.tan(camera.fov * Math.PI / 360), 0);
-    camera.zoom = frameHeight / height;
+    camera.zoom = frameHeight / height * (window.riffCompactLayout.matches ? 1.1 : 1);
     camera.lookAt(0, 0, 0);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
@@ -133,7 +133,7 @@ async function mountGuitar() {
   canvas.addEventListener('lostpointercapture', event => {
     if (event.pointerId !== drag?.id) return;
     const speed = drag.velocity.length() * Math.max(0, 1 - (event.timeStamp - drag.at) / 100);
-    released = { axis: drag.velocity.normalize(), speed: motion.matches ? 0 : speed, at: performance.now() };
+    released = { axis: drag.velocity.normalize(), speed: motionReduced() ? 0 : speed, at: performance.now() };
     drag = null;
   });
 
@@ -151,19 +151,19 @@ async function mountGuitar() {
     previousTime = now;
     if (released) {
       const coast = now - released.at;
-      if (!motion.matches && coast < 1000 && released.speed > .05) {
+      if (!motionReduced() && coast < 1000 && released.speed > .05) {
         const decay = Math.exp(-5.5 * delta);
         turn.setFromAxisAngle(released.axis, released.speed * (1 - decay) / 5.5);
         pivot.quaternion.premultiply(turn).normalize();
         released.speed *= decay;
       }
-      if (motion.matches || coast >= 1000) {
+      if (motionReduced() || coast >= 1000) {
         if (!released.to) settlePose(released);
-        const progress = motion.matches ? 1 : Math.min(1, (coast - 1000) / 420);
+        const progress = motionReduced() ? 1 : Math.min(1, (coast - 1000) / 420);
         pivot.quaternion.slerpQuaternions(released.from, released.to, 1 - (1 - progress) ** 3);
         if (progress === 1) released = null;
       }
-    } else if (!drag && !motion.matches) {
+    } else if (!drag && !motionReduced()) {
       elapsed += delta;
       angle += delta * .29;
       pivot.quaternion.copy(restingPose());

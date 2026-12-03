@@ -2,10 +2,17 @@
 
 function runPitchWorker() {
   const history = new Float32Array(8192);
+  const spectrum = new Float32Array(history.length);
+  const window = Float32Array.from(history, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (history.length - 1)));
   let rate = 48000;
   let filled = 0;
   let thresholdDb = -48;
   let previousLevel = 0;
+  let previousSample = 0;
+  let filteredSample = 0;
+  let noiseDb = -100;
+  let quietBlocks = 0;
+  let lastTransient = -Infinity;
   let stableMidi = null;
   let pendingMidi = null;
   let pendingTime = 0;
@@ -20,19 +27,32 @@ function runPitchWorker() {
     const block = packet.samples;
     rate = packet.rate;
     history.copyWithin(0, block.length);
-    history.set(block, history.length - block.length);
     filled = Math.min(history.length, filled + block.length);
     let power = 0;
     let peak = 0;
-    for (const value of block) {
-      power += value * value;
+    const highPass = Math.exp(-2 * Math.PI * 38 / rate);
+    for (let i = 0; i < block.length; i++) {
+      const value = block[i];
+      filteredSample = highPass * (filteredSample + value - previousSample);
+      previousSample = value;
+      history[history.length - block.length + i] = filteredSample;
+      power += filteredSample * filteredSample;
       peak = Math.max(peak, Math.abs(value));
     }
     const level = Math.sqrt(power / block.length);
     const db = 20 * Math.log10(Math.max(level, .00001));
+    const warmingUp = quietBlocks < 4;
+    if (warmingUp) {
+      noiseDb = quietBlocks === 0 ? db : Math.min(noiseDb, db);
+      quietBlocks++;
+    } else if (db < noiseDb + 8 || db < thresholdDb) {
+      noiseDb += (db - noiseDb) * (db < noiseDb ? .05 : .015);
+    }
+    const gateDb = Math.max(thresholdDb, noiseDb + 9);
+    const audible = !warmingUp && db >= gateDb;
     let length = stableMidi !== null && stableMidi > 55 ? 1024 : 2048;
     let pitch = null;
-    if (filled >= length && db >= thresholdDb && peak < 1.1) {
+    if (filled >= length && audible && peak < 1.1) {
       pitch = detectPitch(history.subarray(history.length - length), rate);
       if (!pitch && length === 1024 && filled >= 2048) {
         length = 2048;
@@ -42,8 +62,9 @@ function runPitchWorker() {
     let time = packet.endTime - length / rate / 2;
     let pitchEvidence = 1;
     let onset = false;
-    const amplitudeAttack = level > Math.max(previousLevel * 1.7, 10 ** (thresholdDb / 20)) &&
+    const amplitudeAttack = audible && level > previousLevel * 1.65 &&
       time - lastAttackTime > .025;
+    if (amplitudeAttack) lastTransient = time;
     if (pitch) {
       silenceSince = null;
       if (stableMidi === null || Math.abs(pitch.midi - stableMidi) > .48) {
@@ -52,8 +73,9 @@ function runPitchWorker() {
         if (!continuing) pendingTime = time;
         pendingMidi = pitch.midi;
         if (stableFrames >= 2) {
-          stableMidi = pitch.midi;
-          onset = true;
+          onset = stableMidi !== null || time - lastTransient < .09;
+          if (onset) stableMidi = pitch.midi;
+          else pitch = null;
           time = pendingTime;
           pitchEvidence = stableFrames;
           pendingMidi = null;
@@ -74,22 +96,31 @@ function runPitchWorker() {
         stableFrames = 0;
       }
     }
-    const noiseAttack = !pitch && amplitudeAttack && db >= thresholdDb;
+    const noiseAttack = !pitch && amplitudeAttack;
     if (onset || noiseAttack) {
-      attackId++;
-      lastAttackTime = time;
+      if (!(onset && !amplitudeAttack && lastAttackTime === lastTransient && Math.abs(time - lastTransient) < .065)) {
+        attackId++;
+        lastAttackTime = time;
+      }
     }
     previousLevel = level * .65 + previousLevel * .35;
     let chordMatches = null;
-    if (chords.length && filled === history.length && packet.endTime - lastChordTime >= .03) {
+    if (chords.length && audible && packet.endTime - lastTransient < .35 &&
+        filled === history.length && packet.endTime - lastChordTime >= .03) {
       lastChordTime = packet.endTime;
+      for (let i = 0; i < history.length; i++) spectrum[i] = history[i] * window[i];
+      const amplitudes = new Map();
+      const amplitude = midi => {
+        if (!amplitudes.has(midi)) amplitudes.set(midi, spectralAmplitude(spectrum, rate, midi));
+        return amplitudes.get(midi);
+      };
       chordMatches = chords.map(chord => ({
         key: chord.key,
-        matches: db >= thresholdDb && matchChord(history, rate, chord.pitches, 10 ** (thresholdDb / 20))
+        matches: matchChord(spectrum, rate, chord.pitches, 10 ** (gateDb / 20), amplitude)
       }));
     }
     self.postMessage({
-      time, endTime: packet.endTime, pitch, pitchEvidence, onset, noiseAttack, attackId, db, peak,
+      time, endTime: packet.endTime, pitch, pitchEvidence, onset, noiseAttack, attackId, attackTime: lastAttackTime, db, peak,
       chordMatches, chordTime: packet.endTime - history.length / rate / 2
     });
   }

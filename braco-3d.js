@@ -4,16 +4,30 @@ import {
 } from 'three';
 import { GLTFLoader } from './assets/vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
-export async function createAulaNeck(container, { returnDelay = 2500, freeRotation = false, verticalOffset = 0, fullGuitar = false } = {}) {
+function applyMatteNeck(model) {
+  const matte = material => new MeshLambertMaterial({
+    map: material.map, color: material.color, aoMap: material.aoMap, side: material.side
+  });
+  model.getObjectByName('Neck')?.traverse(part => {
+    if (!part.isMesh) return;
+    part.material = Array.isArray(part.material) ? part.material.map(matte) : matte(part.material);
+  });
+}
+
+export async function createAulaNeck(container, {
+  returnDelay = 2500, freeRotation = false, verticalOffset = 0, fullGuitar = false, straightOn = false,
+  restingZoom = 1, closeUpZoomScale = 1
+} = {}) {
   const { scene: model } = await new GLTFLoader().loadAsync(new URL(fullGuitar ? './assets/home-guitarra.glb' : './assets/aula-braco.glb', import.meta.url).href);
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.riffCompactLayout.matches ? 1 : 1.5));
   const scene = new Scene();
   const box = new Box3().setFromObject(fullGuitar ? model : model.getObjectByName('Neck') ?? model);
   const center = box.getCenter(new Vector3());
   const neckWidth = box.max.x - box.min.x;
   const distance = neckWidth * 2.6;
   const camera = new PerspectiveCamera(30, 1, .1, distance * 3);
+  camera.zoom = restingZoom;
   camera.position.set(center.x, center.y + distance, center.z);
   camera.up.set(0, 0, -1);
   camera.lookAt(center);
@@ -36,35 +50,33 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
     if (!object?.isMesh) return null;
     return { object, material: object.material, highlight: new MeshBasicMaterial({ color: colors[index] }) };
   });
-  if (fullGuitar) {
-    model.getObjectByName('Neck')?.traverse(part => {
-      if (!part.isMesh) return;
-      const matte = material => new MeshLambertMaterial({
-        map: material.map, color: material.color, aoMap: material.aoMap, side: material.side
-      });
-      part.material = Array.isArray(part.material) ? part.material.map(matte) : matte(part.material);
-    });
-  }
-  const dot = new Mesh(new SphereGeometry(.044, 16, 8), new MeshBasicMaterial());
-  dot.visible = false;
-  pivot.add(dot);
-  const badge = document.createElement('span');
-  badge.className = 'aula-model-badge';
-  badge.hidden = true;
-  container.replaceChildren(renderer.domElement, badge);
+  if (fullGuitar) applyMatteNeck(model);
+  const dotGeometry = new SphereGeometry(.044, 16, 8);
+  const markers = colors.map(color => {
+    const dot = new Mesh(dotGeometry, new MeshBasicMaterial({ color }));
+    dot.visible = false;
+    pivot.add(dot);
+    const badge = document.createElement('span');
+    badge.className = 'aula-model-badge';
+    badge.style.backgroundColor = '#' + new Color(color).getHexString();
+    badge.hidden = true;
+    return { dot, badge };
+  });
+  container.replaceChildren(renderer.domElement, ...markers.map(marker => marker.badge));
   container.parentElement.classList.add('has-model');
 
   let shown = true;
-  let position;
-  let activeString;
   let frame = 0;
   let returnFrame = 0;
   let returnTimer;
   let drag;
+  let interactive = true;
   const restingX = fullGuitar ? 0 : -.07;
   pivot.rotation.x = restingX;
-  if (fullGuitar) pivot.rotation.y = Math.PI - .33;
+  if (fullGuitar) pivot.rotation.y = straightOn ? Math.PI : Math.PI - .33;
   const restingRotation = pivot.quaternion.clone();
+  const landscapeRotation = restingRotation.clone();
+  let portrait = false;
   let cameraMode = 'acompanhar';
   const frets = fullGuitar ? [3.585825, ...Array.from({length:22},(_,index) =>
     originalNames.get(index === 0 ? 'Fret' : 'Fret.' + String(index).padStart(3,'0'))?.position.x)] : [];
@@ -75,7 +87,7 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
   const markerInView = new Vector3();
   const projected = new Vector3();
 
-  function followPhrase(low,high,isolated,imminent = false) {
+  function followPhrase(low,high,isolated,imminent = false, compactLesson = false) {
     const previous = framing;
     if (!Number.isFinite(low) || !Number.isFinite(high) || low === null) {
       framing = null;
@@ -94,10 +106,10 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
         middle = Math.max(high-safe,Math.min(low+safe,previous.middle));
       }
       middle = Math.max(1,Math.min(22,middle));
-      framing = {middle,span:width,isolated};
+      framing = {middle,span:width,isolated,compactLesson};
     }
     if (previous?.middle === framing?.middle && previous?.span === framing?.span &&
-        previous?.isolated === framing?.isolated) return;
+        previous?.isolated === framing?.isolated && previous?.compactLesson === framing?.compactLesson) return;
     const distance = Math.abs((previous?.middle ?? framing?.middle ?? 0)-(framing?.middle ?? previous?.middle ?? 0));
     if (cameraMode === 'acompanhar' && !drag && returnTimer === undefined) animateReturn(distance);
   }
@@ -107,31 +119,53 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
   function render() {
     if (!shown || !container.clientWidth || !container.clientHeight) return;
     renderer.render(scene, camera);
-    if (!position) return;
-    const world = pivot.localToWorld(projected.copy(position));
-    if (fullGuitar) {
+    const visible = [];
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    const facing = !fullGuitar || markerInView.set(0,1,0).applyQuaternion(pivot.quaternion).y >= .05;
+    for (const { dot, badge } of markers) {
+      if (!dot.visible || !facing) {
+        badge.hidden = true;
+        continue;
+      }
+      const world = pivot.localToWorld(projected.copy(dot.position));
       markerInView.copy(world).applyMatrix4(camera.matrixWorldInverse);
-      const pixels = .20 * camera.projectionMatrix.elements[5] * container.clientHeight / (2 * -markerInView.z);
-      const diameter = Math.max(10,Math.min(86,pixels));
-      badge.style.width = diameter + 'px';
-      badge.style.fontSize = Math.max(7,diameter*.55) + 'px';
+      const pixels = .20 * camera.projectionMatrix.elements[5] * height / (2 * -markerInView.z);
+      projected.project(camera);
+      badge.hidden = projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1;
+      if (!badge.hidden) visible.push({
+        badge, x: (1 + projected.x) * width / 2, y: (1 - projected.y) * height / 2,
+        diameter: fullGuitar ? Math.max(10, Math.min(86, pixels)) : 24
+      });
     }
-    projected.project(camera);
-    if (fullGuitar) badge.hidden = projected.z > 1 || Math.abs(projected.x)>1 || Math.abs(projected.y)>1 ||
-      new Vector3(0,1,0).applyQuaternion(pivot.quaternion).y < .05;
-    badge.style.left = (50 + projected.x * 50) + '%';
-    badge.style.top = (50 - projected.y * 50) + '%';
+    // Mantém uma escala comum no acorde e só afasta centros que se projetam muito perto.
+    let diameter = Math.min(...visible.map(marker => marker.diameter));
+    const placed = [];
+    for (const marker of visible) {
+      const candidates = [marker.y, ...placed.flatMap(other => [other.y - 12, other.y + 12])];
+      marker.y = candidates.sort((a,b) => Math.abs(a-marker.y) - Math.abs(b-marker.y))
+        .find(y => placed.every(other => Math.hypot(marker.x-other.x,y-other.y) >= 12)) ?? marker.y;
+      for (const other of placed) diameter = Math.min(diameter, Math.hypot(marker.x-other.x,marker.y-other.y)*.82);
+      placed.push(marker);
+    }
+    for (const { badge, x, y } of visible) {
+      badge.style.width = fullGuitar || visible.length > 1 ? diameter + 'px' : '';
+      badge.style.fontSize = fullGuitar || visible.length > 1 ? diameter * .55 + 'px' : '';
+      badge.style.left = x + 'px';
+      badge.style.top = y + 'px';
+    }
   }
 
   function resize() {
     const { clientWidth: width, clientHeight: height } = container;
     if (!shown || !width || !height) return;
     const frameWidth = container.parentElement.clientWidth;
-    const halfHeight = fullGuitar ? neckWidth * Math.max(.27,.56 * height / frameWidth) :
+    const halfHeight = portrait ? neckWidth * Math.max(.74, .27 * height / frameWidth) :
+      fullGuitar ? neckWidth * Math.max(.27,.56 * height / frameWidth) :
       neckWidth * .55 * height / frameWidth;
     camera.aspect = width / height;
     camera.fov = 2 * Math.atan(halfHeight / distance) * 180 / Math.PI;
-    if (verticalOffset) camera.setViewOffset(width,height,0,height * verticalOffset,width,height);
+    if (verticalOffset) camera.setViewOffset(width,height,0,height * (portrait ? .075 : verticalOffset),width,height);
     else camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     render();
@@ -141,7 +175,7 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
   resize();
 
   container.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || (event.button !== 0 && !(fullGuitar && event.button === 2))) return;
+    if (!interactive || !event.isPrimary || (event.button !== 0 && !(fullGuitar && event.button === 2))) return;
     clearTimeout(returnTimer);
     returnTimer = undefined;
     cancelAnimationFrame(returnFrame);
@@ -196,12 +230,16 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
         if (next) anchor.lerp(next,middle-fret);
         const adjacent = guitarMarkers[3]?.[fret];
         if (adjacent) anchor.z = (anchor.z+adjacent.z)/2;
-        orientation.setFromAxisAngle(new Vector3(0,1,0),Math.PI-.24);
+        if (!straightOn) orientation.setFromAxisAngle(new Vector3(0,1,0),Math.PI-.24);
         anchor.applyQuaternion(orientation);
         destination.x -= anchor.x;
-        destination.z -= anchor.z + .20;
+        if (framing.compactLesson) destination.x -= neckWidth * .035;
+        destination.z -= anchor.z + (straightOn ? 0 : .20);
       }
-      const destinationZoom = closeUp ? Math.max(1.05,2.12 * 6 / framing.span * (framing.isolated ? .90 : 1)) : 1;
+      const lessonZoom = framing?.compactLesson ? 1.4 : 1;
+      const destinationZoom = closeUp
+        ? Math.max(1.05, 2.12 * 6 / framing.span * (framing.isolated ? .90 : 1) * closeUpZoomScale * lessonZoom)
+        : restingZoom;
       const rotation = pivot.quaternion.clone();
       const pan = pivot.position.clone();
       const zoom = camera.zoom;
@@ -209,7 +247,7 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
       const yaw = pivot.rotation.z;
       const start = performance.now();
       const duration = fullGuitar ? Math.max(330,780-fretDistance*33) : 500;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduced = window.riffMotionReduced();
       function restore(now) {
         const progress = reduced ? 1 : Math.min(1, (now - start) / duration);
         const remain = (1 - progress) ** 3;
@@ -230,8 +268,9 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
   }
   container.addEventListener('lostpointercapture', release);
   if (fullGuitar) {
-    container.addEventListener('contextmenu',event => event.preventDefault());
+    container.addEventListener('contextmenu',event => { if (interactive) event.preventDefault(); });
     container.addEventListener('wheel',event => {
+      if (!interactive) return;
       event.preventDefault();
       cancelAnimationFrame(returnFrame);
       camera.zoom = Math.max(.45,Math.min(4,camera.zoom*Math.exp(-event.deltaY*.001)));
@@ -242,6 +281,13 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
   }
 
   return {
+    setInteractive(enabled) {
+      interactive = enabled;
+      if (enabled) return;
+      drag = null;
+      clearTimeout(returnTimer);
+      returnTimer = undefined;
+    },
     ...(fullGuitar ? {
       followPhrase,
       resetPhrase() {
@@ -255,42 +301,72 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
       cancelAnimationFrame(returnFrame);
       if (mode === 'acompanhar') scheduleReturn();
     },
-    target(note) {
+    setPracticePortrait(enabled) {
+      if (portrait === enabled) return;
+      portrait = enabled;
+      clearTimeout(returnTimer);
+      returnTimer = undefined;
+      cancelAnimationFrame(returnFrame);
+      drag = null;
+      restingRotation.copy(landscapeRotation);
+      if (portrait) restingRotation.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+      pivot.quaternion.copy(restingRotation);
+      pivot.position.copy(center);
+      camera.zoom = restingZoom;
+      resize();
+      if (cameraMode === 'acompanhar' && framing) animateReturn();
+    },
+    target(notes) {
       cancelAnimationFrame(frame);
-      dot.scale.setScalar(1);
-      activeString = note ? note.string - 1 : null;
-      strings.forEach((item, index) => item?.highlight.color.setHex(colors[index]));
-      strings.forEach((item, index) => {
-        if (item) item.object.material = note?.string === index + 1 ? item.highlight : item.material;
+      const targets = new Map((Array.isArray(notes) ? notes : notes ? [notes] : [])
+        .map(note => [note.string, note]));
+      markers.forEach(({ dot, badge }, index) => {
+        const note = targets.get(index + 1);
+        const fret = note?.fret === 'X' ? 0 : note?.fret;
+        const marker = note && model.getObjectByName('RIFF_S' + note.string + '_F' + fret);
+        const position = fullGuitar && note ? guitarMarkers[index]?.[fret] :
+          marker ? pivot.worldToLocal(marker.getWorldPosition(new Vector3())) : null;
+        dot.visible = Boolean(position);
+        dot.scale.setScalar(targets.size > 1 ? .65 : 1);
+        badge.hidden = !position;
+        badge.style.scale = '1';
+        if (position) {
+          dot.position.copy(position);
+          badge.textContent = note.fret;
+        }
+        const item = strings[index];
+        if (item) {
+          item.highlight.color.setHex(colors[index]);
+          item.object.material = note ? item.highlight : item.material;
+        }
       });
-      const marker = note && model.getObjectByName('RIFF_S' + note.string + '_F' + note.fret);
-      position = fullGuitar && note ? guitarMarkers[activeString]?.[note.fret] ?? null :
-        marker ? pivot.worldToLocal(marker.getWorldPosition(new Vector3())) : null;
-      dot.visible = Boolean(position);
-      badge.hidden = !position;
-      if (position) {
-        const color = new Color(colors[note.string - 1]);
-        dot.position.copy(position);
-        dot.material.color.copy(color);
-        badge.style.backgroundColor = '#' + color.getHexString();
-        badge.textContent = note.fret;
-      }
       render();
     },
     pluck() {
-      if (!position || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const active = markers.map((marker, index) => ({ ...marker, index })).filter(marker => marker.dot.visible);
+      if (!active.length || window.riffMotionReduced()) return;
       cancelAnimationFrame(frame);
       const start = performance.now();
+      let lastPaint = -Infinity;
       function pulse(now) {
         const progress = Math.min(1, (now - start) / 300);
+        if (progress < 1 && window.riffCompactLayout.matches && now - lastPaint < 30) {
+          frame = requestAnimationFrame(pulse);
+          return;
+        }
+        lastPaint = now;
         const wave = Math.sin(progress * Math.PI);
-        dot.scale.setScalar(1 + wave * .65);
-        strings[activeString]?.highlight.color.setHex(colors[activeString]).multiplyScalar(1 + wave * .6);
+        for (const { dot, badge, index } of active) {
+          if (active.length === 1) {
+            dot.scale.setScalar(1 + wave * .65);
+            badge.style.scale = String(1 + wave * .35);
+          }
+          strings[index]?.highlight.color.setHex(colors[index]).multiplyScalar(1 + wave * .6);
+        }
         render();
         if (progress < 1 && shown) frame = requestAnimationFrame(pulse);
       }
       frame = requestAnimationFrame(pulse);
-      badge.animate([{ scale: '1' }, { scale: '1.35' }, { scale: '1' }], 300);
     },
     suspend() {
       shown = false;
@@ -303,12 +379,15 @@ export async function createAulaNeck(container, { returnDelay = 2500, freeRotati
       if (!fullGuitar || cameraMode === 'acompanhar') {
         pivot.quaternion.copy(restingRotation);
         pivot.position.copy(center);
-        camera.zoom = 1;
+        camera.zoom = restingZoom;
         camera.updateProjectionMatrix();
       }
       cancelAnimationFrame(frame);
-      dot.scale.setScalar(1);
-      strings[activeString]?.highlight.color.setHex(colors[activeString]);
+      markers.forEach(({ dot, badge }, index) => {
+        dot.scale.setScalar(1);
+        badge.style.scale = '1';
+        strings[index]?.highlight.color.setHex(colors[index]);
+      });
     },
     resume() {
       shown = true;

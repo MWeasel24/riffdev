@@ -41,8 +41,7 @@ function spectralAmplitude(samples, rate, midi) {
   let previous = 0;
   let previous2 = 0;
   for (let i = 0; i < samples.length; i++) {
-    const weighted = samples[i] * (.5 - .5 * Math.cos(2 * Math.PI * i / (samples.length - 1)));
-    const current = weighted + coefficient * previous - previous2;
+    const current = samples[i] + coefficient * previous - previous2;
     previous2 = previous;
     previous = current;
   }
@@ -50,12 +49,19 @@ function spectralAmplitude(samples, rate, midi) {
     coefficient * previous * previous2)) * 4 / samples.length;
 }
 
-function matchChord(samples, rate, expected, floor) {
+function matchChord(samples, rate, expected, floor, amplitude) {
   const pitches = [...new Set(expected.map(midi => Math.round(midi)))];
-  const required = pitches.filter(midi => !pitches.some(lower => lower < midi && (midi - lower) % 12 === 0));
-  return required.every(midi => {
-    const target = spectralAmplitude(samples, rate, midi);
-    const neighbors = Math.max(spectralAmplitude(samples, rate, midi - 1), spectralAmplitude(samples, rate, midi + 1));
-    return target > floor && target > neighbors * 1.35;
+  if (!pitches.length) return false;
+  return pitches.every(midi => {
+    const target = amplitude(midi);
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    // A resolução da janela é em Hz: um semitom grave pode cair no mesmo pico.
+    const offset = Math.max(1, 12 * Math.log2(1 + 1.35 * rate / (samples.length * frequency)));
+    const neighbors = Math.max(...[-offset, offset].map(delta => {
+      const probe = midi + delta;
+      return pitches.some(other => other !== midi && Math.abs(other - probe) < offset) ? 0 :
+        amplitude(probe);
+    }));
+    return target > floor / Math.sqrt(pitches.length) && target > neighbors * 1.35;
   });
 }

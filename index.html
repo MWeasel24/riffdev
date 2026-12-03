@@ -6,6 +6,34 @@
   <meta name="theme-color" content="#171819">
   <script>
     (() => {
+      const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+      const motionKey = 'riff:animations';
+      const root = document.documentElement;
+      const compactLayout = matchMedia('(max-width: 740px), (max-width: 1024px) and (hover: none) and (pointer: coarse)');
+      window.riffCompactLayout = compactLayout;
+      const syncLayout = () => root.classList.toggle('riff-compact', compactLayout.matches);
+      syncLayout();
+      compactLayout.addEventListener('change', syncLayout);
+      let motionDisabled = false;
+      try { motionDisabled = localStorage.getItem(motionKey) === 'off'; } catch {}
+      window.riffMotionReduced = () => motionPreference.matches || motionDisabled;
+      const syncMotion = () => {
+        root.classList.toggle('riff-motion-off', window.riffMotionReduced());
+        const control = document.getElementById('riff-motion-switch');
+        if (!control) return;
+        control.checked = !window.riffMotionReduced();
+        control.disabled = motionPreference.matches;
+      };
+      syncMotion();
+      motionPreference.addEventListener('change', syncMotion);
+      document.addEventListener('DOMContentLoaded', () => {
+        syncMotion();
+        document.getElementById('riff-motion-switch').addEventListener('change', event => {
+          motionDisabled = !event.target.checked;
+          try { localStorage.setItem(motionKey, motionDisabled ? 'off' : 'on'); } catch {}
+          syncMotion();
+        });
+      });
       const isHome = () => !location.hash || location.hash === '#';
       const key = 'riff:scroll:' + location.pathname + location.search;
       window.addEventListener('pagehide', () => {
@@ -21,7 +49,7 @@
         if (saved === null || !Number.isFinite(Number(saved))) return;
         history.scrollRestoration = 'manual';
         document.addEventListener('DOMContentLoaded', () => {
-          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const reduced = window.riffMotionReduced();
           const top = Number(saved);
           if (reduced || top === 0) {
             window.scrollTo({ top, left: 0, behavior: 'instant' });
@@ -64,9 +92,12 @@
   <script src="audio-input.js" defer></script>
   <script src="assets/vendor/alphaTab.min.js" defer></script>
   <script src="import.js" defer></script>
+  <script src="gp-notation.js" defer></script>
   <script type="importmap">{"imports":{"three":"./assets/vendor/three/build/three.module.min.js"}}</script>
   <script src="aula.js" defer></script>
   <script src="aprender.js" defer></script>
+  <script src="metronomo.js" defer></script>
+  <script src="acordes.js" defer></script>
   <script src="app.js" defer></script>
   <script src="home.js" type="module"></script>
 </head>
@@ -74,10 +105,29 @@
   <main id="home">
     <header class="home-bar riff-masthead" id="riff-masthead">
       <a class="brand" href="#" aria-label="RIFF · Início"><img src="assets/RIFF_new.svg" alt="">RIFF</a>
+      <button id="riff-menu-toggle" class="riff-hamburger" type="button" aria-label="Menu principal" aria-controls="riff-menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <div id="riff-menu">
       <nav aria-label="Menu principal">
         <a href="#aprender" id="learn-link">Aprender</a>
         <a href="#praticar" id="enter">Praticar</a>
+        <details class="learn-group tools-menu" id="tools-menu">
+          <summary>Ferramentas</summary>
+          <div class="tools-options">
+            <a id="standalone-tuner-link" href="#ferramentas/afinador">Afinador</a>
+            <a href="#ferramentas/conhecendo-a-guitarra">Conhecendo a guitarra</a>
+            <a id="chord-dictionary-link" href="#ferramentas/acordes">Dicionário de acordes</a>
+            <a id="guide-link" href="#ferramentas/tecnicas">Guia de técnicas</a>
+            <a id="metronome-link" href="#ferramentas/metronomo">Metrônomo</a>
+          </div>
+        </details>
       </nav>
+      <label class="riff-motion-control">
+        <span>Animações</span>
+        <input id="riff-motion-switch" type="checkbox" role="switch" checked>
+      </label>
+      </div>
     </header>
     <div class="riff-opening">
       <section class="riff-hero" aria-labelledby="riff-headline">
@@ -85,7 +135,7 @@
         <div class="riff-hero-content">
           <div class="riff-hero-copy">
             <h1 id="riff-headline">Menos enrolação,<br><em>mais riff.</em></h1>
-            <p>Tablatura parada não faz milagre. No RIFF, você aprende guitarra com tablaturas interativas que tocam junto com você (ou não). Vai ficar só olhando ou vai apertar o play?</p>
+            <p>Aprenda guitarra com aulas interativas e pratique seus riffs no seu ritmo.</p>
             <div class="riff-hero-actions">
               <a class="riff-hero-primary" href="#aprender">Aprender a tocar</a>
               <a class="riff-hero-secondary" href="#praticar">Prática livre</a>
@@ -97,28 +147,138 @@
         </div>
       </section>
     </div>
-    <section class="riff-transition-test" aria-labelledby="riff-test-title">
-      <h2 id="riff-test-title">Título teste</h2>
-      <p>Este texto marca onde termina a abertura e começa a próxima seção.</p>
-      <p>A primeira dobra apresenta o RIFF. Aqui começa uma área de leitura com fundo escuro, espaço para um título e alguns parágrafos.</p>
-      <p>Continue rolando para conferir o contraste do texto e o espaçamento depois que a imagem de fundo desaparece.</p>
-      <h3>Da primeira nota ao primeiro riff</h3>
-      <p>Comece pelas cordas soltas. Quando estiver confortável, toque as primeiras casas e experimente acompanhar o metrônomo.</p>
-      <h3>Um trecho de cada vez</h3>
-      <p>Na prática livre, você pode diminuir a velocidade, isolar uma passagem e repeti-la até pegar o jeito.</p>
+    <section class="riff-faq" aria-labelledby="riff-faq-title">
+      <h2 id="riff-faq-title">FAQ</h2>
+      <div class="riff-faq-grid">
+        <div>
+          <h3>O que é o RIFF?</h3>
+          <p>Um site experimental para aprender guitarra direto pelo navegador, com aulas interativas e prática livre.</p>
+        </div>
+        <div>
+          <h3>Como ele funciona?</h3>
+          <p>Ao ativar o microfone, o RIFF analisa o som da guitarra no próprio navegador para identificar a nota e o momento em que ela foi tocada.</p>
+        </div>
+        <div>
+          <h3>Vão continuar o projeto?</h3>
+          <p>Provavelmente não. O RIFF nasceu como um experimento acadêmico.</p>
+        </div>
+        <div>
+          <h3>Posso continuar o desenvolvimento?</h3>
+          <p>O código está no GitHub. Antes de reutilizar o projeto, confira as licenças e permissões dos conteúdos de terceiros, incluindo o modelo 3D.</p>
+        </div>
+      </div>
     </section>
+    <section class="riff-repository" aria-labelledby="riff-repository-title">
+      <h2 id="riff-repository-title">Link do GitHub</h2>
+      <a href="https://github.com/MWeasel24/riffdev">Acessar o repositório do RIFF</a>
+    </section>
+    <footer class="riff-credits">
+      Modelo 3D por <a href="https://www.cgtrader.com/designers/oleksandr-zymohliad?utm_source=credit&amp;utm_source=credit_item_page">Oleksandr Zymohliad</a>.
+    </footer>
   </main>
   <main id="aprender" hidden>
     <div id="learn-content"></div>
     <div id="learn-module-content" hidden></div>
+    <section id="technique-guide" class="learn-catalog" aria-labelledby="guide-title" hidden>
+      <h1 id="guide-title" tabindex="-1">Guia de técnicas</h1>
+      <div id="guide-cards" class="learn-grid"></div>
+    </section>
+    <section id="chord-dictionary" class="learn-catalog" aria-labelledby="chord-dictionary-title" hidden>
+      <h1 id="chord-dictionary-title" tabindex="-1">Dicionário de acordes</h1>
+      <details class="chord-reading-guide learn-group" open>
+        <summary id="chord-reading-title">Como ler o diagrama</summary>
+        <div class="chord-reading-cards">
+          <article class="learn-card">
+            <p><strong class="chord-guide-open">O</strong> indica para tocar a corda <strong>solta</strong>.<br><strong class="chord-guide-muted">X</strong> significa <strong>pular</strong> essa corda.</p>
+            <div class="chord-guide-diagram" data-chord-example="strings"></div>
+          </article>
+          <article class="learn-card">
+            <p>Os números mostram <strong>qual dedo usar</strong>.<br><strong>P</strong> é o polegar.</p>
+            <div class="chord-guide-hand" role="img" aria-label="P: polegar. 1: indicador. 2: médio. 3: anelar. 4: mindinho.">
+              <span style="--x:9%;--y:43%">P</span><span style="--x:32%;--y:11%">1</span>
+              <span style="--x:54%;--y:5%">2</span><span style="--x:75%;--y:10%">3</span>
+              <span style="--x:93%;--y:24%">4</span>
+            </div>
+          </article>
+          <article class="learn-card">
+            <p>O número <strong>ao lado</strong> da grade indica<br>a <strong>primeira casa</strong> do acorde.</p>
+            <div class="chord-guide-diagram" data-chord-example="fret"></div>
+          </article>
+          <article class="learn-card">
+            <p>A <strong>faixa roxa</strong> é uma <strong>pestana</strong>: deite o<br>dedo <strong>1</strong> apertando todas essas cordas.</p>
+            <div class="chord-guide-diagram" data-chord-example="barre"></div>
+          </article>
+        </div>
+      </details>
+      <div class="chord-dictionary-filters">
+        <div class="chord-dictionary-filter">
+          <span id="dictionary-root-label">Nota fundamental</span>
+          <details id="dictionary-root" name="dictionary-filters" class="learn-group tuning-lesson-standard">
+            <summary class="riff-action" aria-labelledby="dictionary-root-label dictionary-root-value"><span id="dictionary-root-value">Todas</span></summary>
+            <div class="tuning-lesson-standard-info player-tuning-options"></div>
+          </details>
+        </div>
+        <div class="chord-dictionary-filter">
+          <span id="dictionary-type-label">Tipo de acorde</span>
+          <details id="dictionary-type" name="dictionary-filters" class="learn-group tuning-lesson-standard">
+            <summary class="riff-action" aria-labelledby="dictionary-type-label dictionary-type-value"><span id="dictionary-type-value">Maior</span></summary>
+            <div class="tuning-lesson-standard-info player-tuning-options"></div>
+          </details>
+        </div>
+      </div>
+      <div id="chord-dictionary-cards"></div>
+    </section>
+    <section id="metronome-tool" class="learn-catalog" aria-labelledby="metronome-title" hidden>
+      <h1 id="metronome-title" tabindex="-1">Metrônomo</h1>
+      <div class="learn-card metronome-card">
+        <button id="metronome-help" class="tool-help-button" type="button" aria-label="Como usar o metrônomo" aria-haspopup="dialog">?</button>
+        <div class="metronome-tempo">
+          <button type="button" data-tempo-step="-1" aria-label="Diminuir BPM">−</button>
+          <div><output id="metronome-bpm" for="metronome-range">120</output><span>BPM <small>· Batidas por minuto</small></span></div>
+          <button type="button" data-tempo-step="1" aria-label="Aumentar BPM">+</button>
+        </div>
+        <label class="metronome-range"><span>30</span><input id="metronome-range" type="range" min="30" max="250" value="120" aria-label="Andamento em BPM"><span>250</span></label>
+        <ol id="metronome-beats" aria-label="Batidas do compasso"></ol>
+        <div class="metronome-controls">
+          <button id="metronome-toggle" class="riff-action" type="button">Iniciar</button>
+          <button id="metronome-train" class="riff-action" type="button" aria-pressed="false" aria-controls="metronome-legend"><span data-icon="mic" aria-hidden="true"></span>Treinar ritmo</button>
+        </div>
+        <p id="metronome-input-hint" role="status" hidden>Permita o acesso ao microfone para treinar o ritmo.</p>
+        <ul id="metronome-legend" aria-label="Resultados do treino" hidden>
+          <li data-result="hit">✓ · No tempo</li>
+          <li data-result="missed">× · Perdeu</li>
+          <li data-result="early">◀ · Adiantou</li>
+          <li data-result="late">▶ · Atrasou</li>
+        </ul>
+        <fieldset class="metronome-meters">
+          <legend>Tempos por compasso</legend>
+          <button class="riff-action" type="button" data-meter="2" aria-pressed="false">2/4</button>
+          <button class="riff-action" type="button" data-meter="3" aria-pressed="false">3/4</button>
+          <button class="riff-action" type="button" data-meter="4" aria-pressed="true">4/4</button>
+          <button class="riff-action" type="button" data-meter="6" aria-pressed="false">6/8</button>
+        </fieldset>
+      </div>
+    </section>
+    <section id="standalone-tuner" class="learn-catalog" aria-labelledby="standalone-tuner-title" hidden>
+      <h1 id="standalone-tuner-title" tabindex="-1">Afinador</h1>
+      <div class="learn-card standalone-tuner-card">
+        <button id="tuner-help" class="tool-help-button" type="button" aria-label="Como afinar" aria-haspopup="dialog">?</button>
+        <div id="standalone-tuner-host"></div>
+      </div>
+      <button id="standalone-tuner-mic" type="button" class="icon" data-icon="mic" aria-label="Ligar microfone"
+        aria-pressed="false" hidden></button>
+      <dialog id="tuner-help-dialog" aria-labelledby="tuner-help-title">
+        <header><h2 id="tuner-help-title" tabindex="-1" autofocus>Como afinar</h2></header>
+        <div class="tuner-help-grid">
+          <article class="learn-card"><p>Toque a <strong>corda solta indicada</strong> no afinador.</p><div data-tuner-example="headstock" aria-hidden="true"></div></article>
+          <article class="learn-card"><p>Se a bolinha estiver à <strong>esquerda</strong>, gire a tarraxa para apertar a corda. Se estiver à <strong>direita</strong>, gire para afrouxá-la.</p><div data-tuner-example="offset" aria-hidden="true"></div></article>
+          <article class="learn-card"><p>Mantenha a bolinha na <strong>faixa verde</strong> até a barra completar e siga para a próxima.</p><div data-tuner-example="confirm" aria-hidden="true"></div></article>
+        </div>
+        <form method="dialog"><button type="submit" class="riff-action">Fechar</button></form>
+      </dialog>
+    </section>
   </main>
   <main id="guitar-intro" hidden>
-    <header class="guitar-intro-header">
-      <p id="guitar-intro-number">Módulo 1 – Aula 1</p>
-      <h1 id="guitar-intro-title" tabindex="-1">Conhecendo a guitarra</h1>
-      <nav id="guitar-intro-stages" class="riff-stage-bars" aria-label="Etapas da aula"></nav>
-      <a id="guitar-intro-exit" href="#aprender">Sair</a>
-    </header>
     <div id="guitar-intro-view" aria-label="Modelo da guitarra">
       <div id="guitar-intro-points"></div>
       <p id="guitar-intro-status" role="status"></p>
@@ -129,12 +289,13 @@
       <p id="guitar-part-description"></p>
     </aside>
     <section id="guitar-tuning-lesson" hidden>
+      <div id="tuning-lesson-examples"></div>
       <aside class="tuning-lesson-help">
         <h2>Como afinar</h2>
         <ol>
           <li>Toque a <strong>corda solta indicada</strong> no afinador.</li>
-          <li>Gire a tarraxa devagar. Se a bolinha estiver à <strong>esquerda</strong>, aperte a corda. Se estiver à <strong>direita</strong>, solte.</li>
-          <li>Mantenha a bolinha na <strong>faixa verde</strong> até a barra encher e passe para a próxima.</li>
+          <li>Se a bolinha estiver à <strong>esquerda</strong>, gire a tarraxa para apertar a corda. Se estiver à <strong>direita</strong>, gire para afrouxá-la.</li>
+          <li>Mantenha a bolinha na <strong class="tuning-keyword-green">faixa verde</strong> até a barra completar e siga para a próxima.</li>
         </ol>
       </aside>
       <div id="tuning-lesson-practice" hidden>
@@ -164,19 +325,32 @@
       </figure>
     </section>
     <section id="guitar-reading-lesson" hidden>
-      <p id="guitar-reading-copy"></p>
-      <div class="guitar-reading-neck" hidden>
+      <div class="guitar-reading-instructions">
+        <p id="guitar-reading-copy" aria-live="polite"></p>
+      </div>
+      <div class="guitar-reading-neck">
         <div id="guitar-reading-model" aria-hidden="true"></div>
       </div>
       <div id="guitar-reading-tab" aria-label="Demonstração de tablatura com cordas soltas" hidden></div>
     </section>
     <footer class="guitar-intro-footer">
-      <button type="button" class="riff-action" id="guitar-intro-back" disabled>Voltar</button>
-      <button type="button" class="riff-action riff-action-primary" id="guitar-intro-next" disabled>Próximo</button>
+      <div class="guitar-intro-navigation">
+        <button type="button" class="riff-action" id="guitar-intro-back" disabled>Voltar</button>
+        <button type="button" class="riff-action riff-action-primary" id="guitar-intro-next" disabled>Próximo</button>
+      </div>
+      <div id="guitar-reading-controls" hidden></div>
     </footer>
+    <dialog id="guitar-skip-dialog" aria-labelledby="guitar-skip-title" aria-describedby="guitar-skip-copy">
+      <h2 id="guitar-skip-title">Pular exercício?</h2>
+      <p id="guitar-skip-copy">A etapa ficará pendente em Módulos. Você pode voltar para fazer o exercício quando tiver uma guitarra e um microfone.</p>
+      <form method="dialog">
+        <button class="riff-action" value="cancel" autofocus>Cancelar</button>
+        <button class="riff-action riff-action-primary" value="skip">Confirmar</button>
+      </form>
+    </dialog>
   </main>
   <main id="aula" hidden>
-    <header class="aula-header">
+    <header id="aula-header" class="aula-header">
       <p id="aula-guided-number" hidden></p>
       <h1 id="aula-title" tabindex="-1">Passo a passo</h1>
       <nav id="aula-guided-stages" class="riff-stage-bars" aria-label="Etapas da aula" hidden></nav>
@@ -197,7 +371,13 @@
         <div id="aula-free-guitar" aria-hidden="true" hidden></div>
         <div id="aula-neck-target" aria-hidden="true"><span></span></div>
       </div>
-      <div id="aula-tab" hidden aria-label="Tablatura da aula"></div>
+      <div id="aula-tab" hidden aria-label="Tablatura da aula">
+        <div id="practice-feedback-summary" aria-label="Resultados da execução" hidden>
+          <span class="practice-feedback-correct"><b aria-hidden="true">✓</b><output id="practice-feedback-correct" aria-label="Acertos" aria-live="off"></output></span>
+          <span class="practice-feedback-error"><b aria-hidden="true">×</b><output id="practice-feedback-error" aria-label="Erros" aria-live="off"></output></span>
+          <span class="practice-feedback-timing" id="practice-feedback-timing-chip"><b aria-hidden="true">◀ ▶</b><output id="practice-feedback-timing" aria-label="Adiantamentos e atrasos" aria-live="off"></output></span>
+        </div>
+      </div>
     </div>
     <footer class="aula-footer">
       <div class="aula-guided-result" id="aula-guided-result" hidden><p id="aula-guided-score" role="status"></p><button id="aula-guided-repeat" type="button" class="riff-action">Repetir</button></div>
@@ -212,35 +392,73 @@
       </div>
       <div id="aula-player" hidden></div>
     </footer>
+    <dialog id="practice-welcome" class="riff-welcome" closedby="any" aria-labelledby="practice-welcome-title" aria-describedby="practice-welcome-copy">
+      <h2 id="practice-welcome-title">Bem-vindo à Prática Livre!</h2>
+      <p id="practice-welcome-copy">Toque o que quiser acompanhando a tablatura, do seu jeito e no seu ritmo.</p>
+      <form method="dialog">
+        <button class="riff-action riff-action-primary" type="submit" autofocus>Começar a praticar</button>
+      </form>
+    </dialog>
   </main>
+  <dialog id="metronome-welcome" class="riff-welcome" closedby="any" aria-labelledby="metronome-welcome-title" aria-describedby="metronome-welcome-copy">
+    <h2 id="metronome-welcome-title">Bem-vindo ao metrônomo!</h2>
+    <p id="metronome-welcome-copy">Encontre seu ritmo acompanhando as batidas e, se quiser, treine tocando junto.</p>
+    <form method="dialog">
+      <button class="riff-action riff-action-primary" type="submit" autofocus>Vamos lá</button>
+    </form>
+  </dialog>
   <div id="player-storage" hidden>
     <section class="highway" aria-label="Tablatura">
       <div id="strings" aria-label="Afinação da faixa"></div>
-      <div id="viewport" tabindex="0" aria-label="Tablatura horizontal. Arraste no modo Praticar para selecionar um trecho.">
+      <div id="viewport" tabindex="0" aria-label="Tablatura horizontal. Arraste para mover a posição de reprodução.">
         <div id="score"></div>
       </div>
       <div id="playhead" aria-hidden="true"></div>
     </section>
     <footer class="player">
-      <div class="progress"><span id="elapsed">−0:02</span><input type="range" id="progress" aria-label="Posição na música" min="-2" step="0.01"><span id="duration"></span></div>
+      <div class="progress"><span id="elapsed">−0:02</span><div class="progress-track">
+        <input type="range" id="progress" aria-label="Posição na música" min="-2" step="0.01">
+        <div id="ab-progress" hidden>
+          <div id="ab-selection-visual">
+          <span class="ab-progress-range"></span><span class="ab-progress-cursor" aria-hidden="true"></span>
+          <button type="button" data-ab-edge="a" aria-label="Ajustar início do trecho"></button>
+          <button type="button" data-ab-edge="b" aria-label="Ajustar fim do trecho"></button>
+          </div>
+        </div>
+      </div><span id="duration"></span></div>
       <div class="controls">
         <div class="control-group transport">
-          <div class="speed"><span id="bpm"></span><input id="speed" type="range" min="25" max="100" value="100" aria-label="Velocidade da reprodução"><output id="percent" for="speed">100%</output></div>
-          <button class="icon" id="preset" data-icon="speed" aria-label="Próxima velocidade predefinida"></button>
+          <div class="speed"><button id="bpm" type="button" data-tip="Batidas por minuto" aria-description="Batidas por minuto"></button><input id="speed" type="range" min="25" max="100" value="100" aria-label="Velocidade da reprodução"><button class="icon" id="preset" type="button" aria-label="Velocidade de reprodução: 100%. Alternar predefinição">100%</button></div>
           <button class="icon" id="metro" data-icon="metronome" aria-label="Metrônomo" aria-pressed="false"></button>
+          <button class="icon" id="free-note-wait" data-icon="sandglass" aria-label="Esperar pela nota" aria-pressed="false"></button>
         </div>
         <button class="icon play" id="play" data-icon="play" aria-label="Reproduzir"></button>
         <div class="control-group utilities">
-          <button class="icon" id="repeat" data-icon="repeat" aria-label="Repetir" aria-pressed="false"></button>
+          <button class="icon" id="repeat" type="button" aria-label="Repetição A-B" aria-pressed="false">A-B</button>
           <button class="icon" id="mic" data-icon="mic" aria-label="Microfone" aria-pressed="false"></button>
           <button class="icon" data-panel="tuner" data-icon="tuner" aria-label="Afinador" aria-expanded="false"></button>
           <button class="icon" data-panel="volume" data-icon="volume" aria-label="Volume" aria-expanded="false"></button>
-          <button class="icon" id="free-note-wait" data-icon="sandglass" aria-label="Esperar pela nota" aria-pressed="false" title="Esperar pela nota"></button>
           <button class="icon" data-panel="guitar" data-icon="guitar" aria-label="Guitarra" aria-expanded="false"></button>
           <button class="icon" data-panel="settings" data-icon="settings" aria-label="Configurações" aria-expanded="false"></button>
           <button class="icon" id="aula-player-collapse" type="button" aria-controls="aula-player" aria-label="Recolher player"></button>
+          <button id="practice-more-toggle" class="riff-hamburger" type="button" data-panel="practice-more" aria-label="Mais controles" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
         </div>
       </div>
+      <section class="popover" id="practice-more" aria-label="Mais controles" hidden>
+        <div class="practice-more-group" aria-label="Execução">
+          <details><summary>Velocidade</summary><div id="practice-more-speed"></div></details>
+          <button type="button" data-practice-action="mic" aria-pressed="false">Ligar/desligar microfone</button>
+          <button type="button" data-practice-action="free-note-wait" aria-pressed="false">Esperar pela nota</button>
+          <button type="button" data-practice-action="metro" aria-pressed="false">Ativar metrônomo</button>
+        </div>
+        <div class="practice-more-group" aria-label="Ferramentas e ajustes">
+          <button type="button" data-panel="tuner" aria-expanded="false">Abrir afinador</button>
+          <details><summary>Volume</summary><div id="practice-more-volume"></div></details>
+          <button type="button" data-panel="settings" aria-expanded="false">Configurações</button>
+        </div>
+      </section>
       <section class="popover" id="volume" aria-label="Volume" hidden><h2>Volume</h2><div id="mix"></div></section>
       <section class="popover" id="guitar" aria-label="Guitarra" hidden>
         <h2>Guitarra</h2>
@@ -258,21 +476,23 @@
       </section>
       <section class="popover" id="settings" aria-label="Configurações" hidden>
         <h2>Configurações</h2>
+        <button class="demo-button" id="practice-welcome-help" type="button" hidden>Como praticar</button>
         <details id="practice-calibration" hidden><summary>Calibração da entrada</summary></details>
         <fieldset class="tab-file"><legend>Tab</legend>
           <select id="song" aria-label="Tab atual"></select>
           <label class="file-label">Enviar arquivo (upload) ↑<input type="file" id="file" accept=".gp3,.gp4,.gp5,.gpx,.gp"></label>
         </fieldset>
         <p class="demo" id="file-status" hidden role="status"></p>
-        <label id="practice-camera-setting" hidden>Câmera 3D<select id="practice-camera"><option value="acompanhar">Acompanhar</option><option value="livre">Livre</option></select></label>
+        <label id="practice-camera-setting" hidden>Câmera 3D<select id="practice-camera"><option value="acompanhar">Acompanhar</option><option value="livre" selected>Livre</option></select></label>
         <div class="settings-pair">
           <label>Faixa<select id="track"></select></label>
           <label>Zoom<select id="zoom">
-            <option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option>
-            <option value="125">125%</option><option value="150">150%</option>
+            <option value="75">50%</option><option value="100">75%</option>
+            <option value="125" selected>100%</option><option value="150">125%</option><option value="175">150%</option>
           </select></label>
         </div>
-        <label>Feedback<select id="feedback"><option value="simple">Acerto / Erro</option><option value="off">Desligado</option><option disabled>Completo (em breve)</option></select></label>
+        <label>Feedback<select id="feedback" aria-describedby="precision-help"><option value="simple">Acerto / Erro</option><option value="precision">Precisão</option><option value="off">Desligado</option></select></label>
+        <p id="precision-help" hidden>✓ No tempo · ◀ Adiantou · ▶ Atrasou · × Errou ou perdeu a nota. Ative o microfone para tocar. O som de referência da tablatura fica mudo durante a avaliação.</p>
         <fieldset><legend>Notas</legend><label class="check"><input type="checkbox" id="color">Colorir notas</label><label class="check"><input type="checkbox" id="chords" checked>Mostrar acordes</label></fieldset>
         <label>Velocidade da highway <span class="slider"><input type="range" id="spacing" min="50" max="200" value="100"><output for="spacing" id="spacing-value">100%</output></span></label>
         <label>Compensação de delay <span class="slider"><input type="range" id="delay" min="-500" max="500" step="5" value="0"><output id="delay-value">0 ms</output></span></label>

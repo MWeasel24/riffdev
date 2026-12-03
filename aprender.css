@@ -1,10 +1,10 @@
 #aprender {
   --learn-unit: calc(100vw / 1920);
-  --learn-panel: #19131f;
+  --learn-panel: #1c1722;
+  --learn-panel-border: #493e52;
   --learn-media: #26232b;
   --learn-green: #62f864;
   --learn-gradient: linear-gradient(90deg, #ff60ec, #8c65ff);
-  background: #100e13;
   color: white;
   font: 300 calc(20 * var(--learn-unit))/1.2 Kanit, sans-serif;
 }
@@ -14,7 +14,9 @@
 .learn-progress, .learn-catalog, .learn-module-heading, .learn-layout { margin-inline: calc(70 * var(--learn-unit)) }
 .learn-progress { padding-top: clamp(24px, 3vw, 48px) }
 #aprender .learn-progress h1 { margin-bottom: clamp(14px, 1.6vw, 30px); translate: 0 -6px }
-.learn-progress-panel, .learn-card, .learn-outline, .learn-lesson { background: var(--learn-panel); border-radius: calc(30 * var(--learn-unit)) }
+.learn-progress-panel, .learn-card, .learn-outline, .learn-lesson {
+  background: var(--learn-panel); border: 1px solid var(--learn-panel-border); border-radius: calc(30 * var(--learn-unit));
+}
 .learn-progress-panel summary {
   display: flex;
   width: 100%;
@@ -35,6 +37,10 @@
 @keyframes learn-reveal { from { opacity: .45; translate: 0 4px } to { opacity: 1; translate: 0 0 } }
 .learn-totals { font-family: "Encode Sans Semi Expanded", sans-serif; display: flex; align-items: center; justify-content: space-between; margin: calc(7 * var(--learn-unit)) 0 calc(33 * var(--learn-unit)) }
 .learn-totals strong { font-size: calc(96 * var(--learn-unit)); line-height: 1 }
+.riff-compact .learn-totals { gap: 10px }
+.riff-compact .learn-totals strong { font-size: clamp(40px, 12vw, 63px) }
+.riff-compact .learn-layout { grid-template-columns: minmax(0, 1fr) }
+.riff-compact .learn-layout > .learn-lesson { display: none }
 .learn-totals :is(strong, b) { font-weight: 700; -webkit-text-stroke: .025em currentColor }
 .learn-totals div { width: calc(212 * var(--learn-unit)); min-height: calc(110 * var(--learn-unit)); padding: calc(13 * var(--learn-unit)) calc(18 * var(--learn-unit)); border-radius: calc(10 * var(--learn-unit)); background: #211b29 }
 .learn-totals small { color: #bbb8b8; font-size: calc(16 * var(--learn-unit)); font-weight: 500 }
@@ -48,7 +54,8 @@
 #aprender .learn-catalog > :is(h1, h2) { font: 600 calc(32 * var(--learn-unit))/calc(54 * var(--learn-unit)) Kanit, sans-serif; margin-bottom: calc(37 * var(--learn-unit)) }
 .learn-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(46 * var(--learn-unit)) calc(52 * var(--learn-unit)) }
 .learn-card { min-height: calc(453 * var(--learn-unit)); padding: calc(24 * var(--learn-unit)) calc(36 * var(--learn-unit)) calc(42 * var(--learn-unit)) calc(34 * var(--learn-unit)) }
-.learn-card:hover, .learn-card:focus-within { box-shadow: inset 0 0 0 calc(2 * var(--learn-unit)) #ce84ff }
+#learn-content .learn-card:hover { border-color: #66556f }
+#learn-content .learn-card:focus-within { box-shadow: inset 0 0 0 1px #a885b9 }
 .learn-card.tone-1 { --tone: #62f864; --start: #53ff4b; --end: #30939d }
 .learn-card.tone-2 { --tone: #ffdf64; --start: #fae668; --end: #ff806b }
 .learn-card.tone-3 { --tone: #ff6161; --start: #ff544d; --end: #842696 }
@@ -96,21 +103,21 @@
 .learn-stages { padding-top: calc(10 * var(--learn-unit)) }
 .learn-stages a { min-height: calc(52 * var(--learn-unit)); display: flex; align-items: center; gap: calc(18 * var(--learn-unit)); padding-inline: calc(46 * var(--learn-unit)) calc(12 * var(--learn-unit)); border-radius: calc(20 * var(--learn-unit)); font-size: calc(24 * var(--learn-unit)); font-weight: 400 }
 .learn-stages a[aria-current] { background: #2b2336 }
+.learn-exercise-pending { margin-inline-start: auto; color: #d7c0e8; font-size: .8em }
 .learn-dot { width: calc(20 * var(--learn-unit)); height: calc(20 * var(--learn-unit)); margin-right: calc(4 * var(--learn-unit)); flex: none; background: #717171; border-radius: 50% }
 .learn-stages [aria-current] .learn-dot { background: #c8a2fa; filter: blur(calc(2 * var(--learn-unit))); box-shadow: 0 0 calc(5 * var(--learn-unit)) #c8a2fa }
 .learn-stages .learn-check { width: calc(24 * var(--learn-unit)); flex: none }
 .learn-lesson { padding: calc(52 * var(--learn-unit)) calc(62 * var(--learn-unit)) calc(56 * var(--learn-unit)) calc(72 * var(--learn-unit)); min-width: 0 }
 .learn-lesson-heading { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--learn-unit)) }
 .learn-lesson-heading h2 { font-size: calc(32 * var(--learn-unit)); font-weight: 400 }
-.learn-lesson-heading .learn-badge { min-width: calc(118 * var(--learn-unit)) }
+.learn-lesson-heading .learn-badge { flex: none }
 #aprender .learn-lesson-summary { margin: calc(20 * var(--learn-unit)) 0 calc(44 * var(--learn-unit)); font-size: calc(24 * var(--learn-unit)); font-weight: 400 }
-.learn-preview { border-radius: calc(20 * var(--learn-unit)); color: #a39ba4; background: var(--learn-media) }
-.learn-preview summary { min-height: calc(292 * var(--learn-unit)); display: grid; place-items: center; cursor: pointer; list-style: none }
-.learn-preview[open] summary { min-height: calc(95 * var(--learn-unit)); }
-.learn-preview[open] summary svg { width: 40px; height: 40px }
-.learn-preview-content { padding: 12px; text-align: center; animation: learn-reveal 180ms ease-out }
-.learn-preview-content img { display: block; width: 100%; height: auto }
-.learn-media.single { grid-template-columns: 1fr }
+.learn-lesson-cover {
+  width: min(100%, 480px); aspect-ratio: 8 / 5; margin: 0 auto;
+  overflow: hidden; border: 1px solid var(--learn-panel-border);
+  border-radius: calc(20 * var(--learn-unit)); background: var(--learn-media);
+}
+.learn-lesson-cover img { display: block; width: 100%; height: 100%; object-fit: contain }
 .learn-unavailable {
   margin: 0 calc(70 * var(--learn-unit)) calc(57 * var(--learn-unit));
   padding: clamp(20px, 3.6vw, 70px);
@@ -119,29 +126,22 @@
 }
 #aprender .learn-unavailable p { margin-top: 10px }
 .learn-preview-status { color: #dac4eb; font-size: max(14px, calc(20 * var(--learn-unit))) }
-.learn-card { position: relative; transition: box-shadow 230ms, background-color 230ms }
+.learn-card { position: relative; transition: border-color 230ms, box-shadow 230ms, background-color 230ms }
 .learn-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit }
 .learn-actions .learn-button { position: relative; z-index: 1 }
-.learn-card:hover { background-color: #211829; }
-.learn-button, .learn-row, .learn-stages a, .learn-preview summary { transition: background-color 200ms, color 200ms, border-color 200ms, transform 200ms }
-.learn-button:hover { transform: translateY(-2px); color: #f1caff }
+#learn-content .learn-card:hover { background-color: #221a29; }
+.learn-button, .learn-row, .learn-stages a { transition: background-color 200ms, color 200ms, border-color 200ms }
+.learn-button:hover { color: #f1caff }
 .learn-row:hover, .learn-stages a:hover { background-color: #352641 }
-.learn-preview summary:hover { color: #e2b2ff }
-.learn-preview svg { transition: transform 200ms ease }
-.learn-preview summary:hover svg { transform: scale(1.08) }
 .learn-group[open] .learn-stages { animation: learn-reveal 240ms ease-out both }
 .learn-stage-enter { animation: learn-enter 330ms cubic-bezier(.2,.8,.24,1) both }
-.learn-stage-enter .learn-preview { animation: learn-enter 390ms 50ms cubic-bezier(.2,.8,.24,1) both }
-.learn-stage-enter .learn-preview + .learn-preview { animation-delay: 115ms }
 #learn-module-content:not([hidden]) .learn-module-heading,
 #learn-module-content:not([hidden]) .learn-outline,
 #learn-module-content:not([hidden]) .learn-unavailable { animation: learn-enter 390ms cubic-bezier(.2,.8,.24,1) both }
 #learn-content:not([hidden]) .learn-card { animation: learn-enter 420ms calc(var(--order, 0) * 55ms) cubic-bezier(.2,.8,.24,1) both }
 @keyframes learn-enter { from { opacity: .2; translate: 0 15px } to { opacity: 1; translate: 0 0 } }
-.learn-preview svg { width: calc(150 * var(--learn-unit)); height: calc(150 * var(--learn-unit)) }
 .lesson-detail .learn-lesson { padding-inline: calc(61 * var(--learn-unit)); min-height: calc(739 * var(--learn-unit)) }
 #aprender .lesson-detail .learn-lesson-summary { margin: calc(12 * var(--learn-unit)) 0 calc(27 * var(--learn-unit)) }
-.lesson-detail .learn-media { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(36 * var(--learn-unit)); margin-inline: calc(90 * var(--learn-unit)) }
 #aprender .learn-lesson-description { line-height: calc(31 * var(--learn-unit)); margin-top: calc(36 * var(--learn-unit)) }
 .lesson-detail .learn-actions { margin-top: calc(65 * var(--learn-unit)) }
 .lesson-detail .learn-button { min-width: calc(313 * var(--learn-unit)); padding-inline: calc(18 * var(--learn-unit)) }
@@ -154,17 +154,210 @@
   .learn-outline { gap: 10px }
   .learn-row, .learn-stages a, .learn-button, .learn-status { font-size: 15px }
   .learn-lesson, .lesson-detail .learn-lesson { padding-inline: 20px }
-  .lesson-detail .learn-media { margin-inline: 0 }
   #aprender .learn-card p { line-height: 1.4 }
 }
 @media (max-width: 640px) {
   .learn-grid { grid-template-columns: 1fr }
   .learn-card .primary { min-width: 0 }
   .learn-lesson-heading h2 { font-size: 16px }
-  .learn-preview svg { width: 64px; height: 64px }
 }
 @media (prefers-reduced-motion: reduce) {
-  .learn-status i, .learn-stages [aria-current] .learn-dot, .learn-progress-expanded, .learn-preview-content { animation: none }
+  .learn-status i, .learn-stages [aria-current] .learn-dot, .learn-progress-expanded { animation: none }
   .learn-row-chevron { transition: none }
   #aprender *, #aprender *::after { animation: none !important; transition: none !important }
+}
+
+#technique-guide { min-height: calc(100svh - var(--header)); }
+#aprender #guide-title { text-align: center; font-size: clamp(27px, 3vw, 50px); line-height: 1.2; }
+#guide-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: clamp(12px, 2vw, 28px); }
+#guide-cards .learn-card { min-height: 0; padding: clamp(15px, 2.2vw, 32px); }
+#guide-cards h2 { font-size: clamp(18px, 1.6vw, 26px); font-weight: 600; }
+#guide-cards img { display: block; width: 100%; height: clamp(90px, 11vw, 155px); object-fit: contain; margin-block: 10px 14px; }
+#aprender #guide-cards p { margin: 0; font-size: clamp(15px, 1.18vw, 19px); line-height: 1.45; }
+
+#chord-dictionary { min-height: calc(100svh - var(--header)); max-width: 1170px; margin-inline: auto; width: calc(100% - 36px) }
+#aprender #chord-dictionary-title { text-align: center; font-size: clamp(27px, 3vw, 50px); line-height: 1.2 }
+.chord-dictionary-filters {
+  display: flex; flex-wrap: wrap; gap: 12px 20px; border: 1px solid var(--learn-panel-border);
+  padding: 16px 20px; margin-bottom: 16px; background: var(--learn-panel); border-radius: 14px; font-size: 16px;
+}
+.chord-dictionary-filter { display: grid; gap: 6px; min-width: min(100%, 175px) }
+.chord-dictionary-filter .tuning-lesson-standard { margin: 0 }
+.chord-dictionary-filter summary { width: 100%; justify-content: space-between; font-size: inherit }
+.chord-dictionary-filter .player-tuning-options { left: 0; transform: none; min-width: 100%; max-height: 42dvh; overflow-y: auto }
+.chord-dictionary-filter .player-tuning-options button { text-align: left; font-size: 16px; padding: 6px 10px }
+.chord-dictionary-filter .player-tuning-options button[aria-pressed="true"] { background: #51265e }
+.chord-reading-guide {
+  --chord-guide-open: #a9ffbb;
+  --chord-guide-muted: #ff858e;
+  margin-block: 16px 24px;
+}
+#aprender #chord-reading-title {
+  display: flex; align-items: center; gap: 10px;
+  font-size: clamp(20px, 1.6vw, 27px); width: fit-content;
+}
+.chord-reading-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px }
+.chord-reading-cards .learn-card {
+  min-height: 0; padding: 14px 10px; border-radius: 14px;
+  display: grid; align-content: space-between; gap: 8px; justify-items: center; text-align: center;
+}
+#aprender .chord-reading-cards p { color: #fff; font-size: 15px; line-height: 1.4; margin: 0 }
+.chord-reading-cards p strong { color: #e4bdff }
+.chord-reading-cards p .chord-guide-open { color: var(--chord-guide-open) }
+.chord-reading-cards p .chord-guide-muted { color: var(--chord-guide-muted) }
+.chord-guide-diagram { width: min(100%, 180px) }
+.chord-guide-diagram svg { display: block; width: 100%; height: auto }
+.chord-guide-diagram text { text-anchor: middle; dominant-baseline: central }
+.chord-guide-hand { position: relative; width: min(78%, 113px); aspect-ratio: 43/60; margin: 4px auto }
+.chord-guide-hand::before {
+  content: ''; position: absolute; inset: 0; background: #554473;
+  mask: url('assets/acordes-mao.svg') center / contain no-repeat;
+}
+.chord-guide-hand span {
+  position: absolute; left: var(--x); top: var(--y); translate: -50% -50%;
+  width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%;
+  background: #eee4fb; color: #21132f; font: 700 16px/1 Kanit, sans-serif;
+}
+[data-chord-example="strings"] :is(.chord-open, .chord-muted) { font-size: 25px; font-weight: 700 }
+[data-chord-example="strings"] .chord-open { fill: var(--chord-guide-open); stroke: var(--chord-guide-open); stroke-width: .5px }
+[data-chord-example="strings"] .chord-muted { fill: var(--chord-guide-muted) }
+[data-chord-example="barre"] .chord-barre { stroke: #754a9a }
+[data-chord-example="barre"] .chord-barre-finger { fill: #fff; font-weight: 700 }
+.chord-guide-fret-ring { fill: #412653; stroke: #c695f0; stroke-width: 1.5px }
+[data-chord-example="fret"] .chord-fret-number { fill: #fff; font-weight: 700 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-chord-example="barre"] .chord-barre { animation: chord-guide-highlight 2.5s ease-in-out infinite }
+}
+@keyframes chord-guide-highlight { 50% { filter: drop-shadow(0 0 4px #c695f0) } }
+@media (max-width: 850px) { .chord-reading-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 430px) {
+  .chord-reading-cards { grid-template-columns: 1fr }
+}
+#chord-dictionary-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px }
+.chord-dictionary-card.learn-card {
+  min-height: 0; padding: 18px 12px; border-radius: 14px;
+  display: grid; justify-items: center; gap: 4px; color: #fff;
+}
+.chord-dictionary-card strong { font-size: 30px; font-weight: 600 }
+.chord-dictionary-card span { font-size: 16px; color: #dfc7ef }
+.chord-dictionary-card:is(:hover, :focus-visible, .is-sounding) { border-color: #ce84ff; background: #291b34 }
+.chord-dictionary-card svg { display: block; width: min(100%, 232px); height: auto }
+.chord-dictionary-card svg text { text-anchor: middle; dominant-baseline: central }
+.chord-fret-line, .chord-string-line { stroke: #766782; stroke-width: 1 }
+.chord-nut { stroke: #ddd0e6; stroke-width: 3 }
+.chord-barre { stroke: #c293df; stroke-width: 18; stroke-linecap: round }
+.chord-finger { fill: #170c20; font: 600 14px Kanit, sans-serif }
+.chord-tuning-note { font: 500 13px Kanit, sans-serif }
+.chord-muted, .chord-open { fill: #ddd0e6; font: 500 21px Kanit, sans-serif }
+.chord-fret-number { fill: #ddd0e6; font: 500 15px Kanit, sans-serif }
+@media (max-width: 480px) {
+  #chord-dictionary-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr)) }
+}
+
+#metronome-tool { min-height: calc(100svh - var(--header)) }
+#aprender #metronome-title { text-align: center; font-size: clamp(27px, 3vw, 50px); line-height: 1.2 }
+.metronome-card {
+  position: relative; width: min(100%, 790px); min-height: 0; margin-inline: auto;
+  padding: clamp(20px, 2.4vw, 38px) clamp(12px, 2.5vw, 34px);
+  display: grid; gap: clamp(14px, 1.6vw, 24px);
+  text-align: center; font-size: clamp(15px, 1.15vw, 19px);
+}
+.tool-help-button {
+  position: absolute; top: 12px; right: 12px; width: 36px; aspect-ratio: 1;
+  border: 1px solid #726681; border-radius: 50%; background: #38343d; font-weight: 600;
+}
+.metronome-tempo, .metronome-range, #metronome-beats, .metronome-controls {
+  display: flex; justify-content: center; align-items: center; gap: clamp(8px, 1.5vw, 22px);
+}
+.metronome-tempo output {
+  display: block; font-size: clamp(48px, 5vw, 80px); line-height: 1;
+  min-width: 3ch; font-variant-numeric: tabular-nums;
+}
+.metronome-tempo button {
+  background: none; border: 0; min-width: 44px; min-height: 44px;
+  padding: 0; font-size: clamp(30px, 3.5vw, 52px); line-height: 1;
+}
+.metronome-range input {
+  appearance: none; width: 100%; min-width: 0; height: 26px; background: transparent;
+}
+.metronome-range input::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; background: #404040 }
+.metronome-range input::-webkit-slider-thumb {
+  appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: #fff;
+}
+.metronome-range input::-moz-range-track { height: 8px; border-radius: 99px; background: #404040 }
+.metronome-range input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #fff }
+#metronome-beats { list-style: none; padding: 0; margin: 0; gap: clamp(6px, 1.5vw, 24px) }
+#metronome-beats li {
+  display: grid; place-items: center; width: clamp(33px, 3.6vw, 54px); aspect-ratio: 1;
+  background: #3a3a3a; color: #fff; border: 2px solid #858585; border-radius: 50%;
+  font-size: clamp(17px, 1.5vw, 25px); line-height: 1;
+}
+#metronome-beats .is-current { box-shadow: 0 0 0 2px #ce9fff, 0 0 11px 4px #a140ffb8 }
+[data-result="hit"] { --metronome-result: #75ef82 }
+[data-result="missed"] { --metronome-result: #ff7777 }
+:is([data-result="early"], [data-result="late"]) { --metronome-result: #ffc366 }
+#metronome-beats li[data-result] { border-color: var(--metronome-result, #858585) }
+.metronome-controls { flex-wrap: wrap }
+#metronome-toggle, #metronome-train { min-height: 44px; border-radius: 5px }
+#metronome-toggle { min-width: 8ch; background: #6200a2 }
+#metronome-train { display: inline-flex; align-items: center; gap: 8px }
+#metronome-train img { display: block; width: 20px; height: 20px }
+#metronome-train[aria-pressed="true"] { background: #360751; outline: 2px solid #a000ed }
+#aprender #metronome-input-hint { margin: 0; font-size: .9em }
+#metronome-legend:not([hidden]) {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+  list-style: none; padding: 0; margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #metronome-legend:not([hidden]) { animation: learn-reveal 220ms ease-out both }
+}
+#metronome-legend li {
+  color: var(--metronome-result); background: #303030; border: 1px solid #717171;
+  border-radius: 99px; padding: .2em .65em; font-size: .88em;
+}
+.metronome-meters { border: 0; padding: 0; margin: 0; min-width: 0 }
+.metronome-meters legend { margin-inline: auto; margin-bottom: 12px }
+.metronome-card .riff-action { font-size: inherit; padding: .55em .8em }
+.metronome-card .metronome-meters .riff-action { min-width: 3.6em; padding-inline: .6em; margin-inline: clamp(2px, .5vw, 8px) }
+.metronome-meters [aria-pressed="true"] { background: #360751; outline: 2px solid #a000ed }
+
+#standalone-tuner { min-height: calc(100svh - var(--header)) }
+#aprender #standalone-tuner-title {
+  text-align: center; font-size: clamp(27px, 3vw, 50px); line-height: 1.2;
+}
+.standalone-tuner-card {
+  position: relative; width: min(100%, 1100px); min-height: 0; margin-inline: auto;
+  padding: clamp(16px, 2vw, 36px);
+}
+#standalone-tuner-host #tuner {
+  position: static; width: 100%; min-width: 0; max-height: none; overflow: visible;
+  background: transparent; box-shadow: none;
+}
+#standalone-tuner-host .tuning-lesson-panel { background: transparent; padding-inline: clamp(8px, 3vw, 46px) }
+.standalone-tuner-controls {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: clamp(8px, 1.1vw, 18px); margin-top: clamp(12px, 1.8vw, 30px); width: 100%;
+}
+.standalone-tuner-controls .tuning-lesson-standard { margin: 0 }
+#standalone-tuner-mic { width: 44px; height: 44px; flex: none }
+#tuner-help-dialog {
+  color: #fff; border: 0; background: transparent; padding: 0;
+  width: min(94vw, 1500px); max-width: none; max-height: 90dvh;
+}
+#tuner-help-dialog::backdrop { background: #100818a8; backdrop-filter: blur(5px) }
+#tuner-help-dialog header { position: relative; text-align: center; margin-bottom: 18px }
+#tuner-help-dialog h2 { font-size: clamp(23px, 2.4vw, 42px) }
+#tuner-help-dialog form { margin-top: 18px; text-align: center }
+.tuner-help-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(10px, 2vw, 28px) }
+.tuner-help-grid .learn-card {
+  padding: clamp(15px, 2vw, 34px); min-height: 0; text-align: center;
+  display: grid; grid-template-rows: auto 1fr; align-items: center; gap: 14px;
+}
+#aprender .tuner-help-grid .learn-card p { font-size: clamp(15px, 1.3vw, 24px); line-height: 1.55; align-self: start }
+[data-tuner-example="headstock"] svg { display: block; width: 100%; height: auto; overflow: visible }
+@media (max-width: 650px) {
+  #standalone-tuner-host #tuner .tuning-lesson-panel { grid-template-columns: 1fr }
+  #standalone-tuner-host .tuning-lesson-meter { width: min(100%, 290px); margin-inline: auto }
+  .tuner-help-grid { grid-template-columns: 1fr }
+  .tuner-help-grid article > div { width: min(100%, 240px); margin-inline: auto }
 }
