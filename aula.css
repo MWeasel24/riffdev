@@ -116,6 +116,10 @@
 #aula[data-free="true"] #aula-tab .show-precision .note[data-precision]::after {
   content: attr(data-precision-symbol) / ""; color: var(--precision-color);
 }
+#aula[data-free="true"] #aula-tab :is(.show-feedback .note.error, .show-precision .note[data-precision="error"])::after {
+  font-size: max(20px, 1.2em);
+  line-height: .65;
+}
 #practice-feedback-summary {
   display: flex; flex-wrap: wrap; gap: clamp(6px, 1vw, 14px);
   margin-bottom: 10px;
@@ -127,8 +131,8 @@
 }
 #practice-feedback-summary b { font-size: 1.12em; line-height: 1 }
 .practice-feedback-correct b { color: #75ef82 }
-.practice-feedback-error b { color: #ff7777 }
-.practice-feedback-timing b { color: #ffc366 }
+#practice-feedback-summary .practice-feedback-error b { color: #ff7777; font-size: 1.8em; line-height: .6 }
+#practice-feedback-summary .practice-feedback-timing b { color: #ffc366; font-size: .9em }
 #aula[data-intro="true"] .aula-stage { grid-template-rows: minmax(0, 1fr) minmax(0, 3fr) minmax(0, 1fr); }
 #aula[data-intro="true"] #aula-instruction { align-self: end; margin-bottom: 8px }
 #aula[data-intro="true"] .aula-neck { align-self: start }
@@ -189,8 +193,7 @@
   :root:not(.touch-input) [data-tip]:hover::after { opacity: 1; translate: -50% 0 }
 }
 :root.touch-input [data-tip]::after { opacity: 0 }
-#bpm { position: relative; padding: 0; background: none; color: inherit; font: inherit; white-space: nowrap }
-#bpm.is-tip-open::after { opacity: 1; translate: -50% 0 }
+#bpm { position: relative; white-space: nowrap }
 #practice-more-speed #bpm::after { left: 0; translate: 0 0 }
 @keyframes aula-appear { from { opacity: 0; transform: translateY(6px) } }
 @keyframes aula-tab-in { from { opacity: 0; transform: translateY(22px) } }

@@ -1167,11 +1167,7 @@ $('practice-more').addEventListener('click', event => {
   closePanel(true);
   $(action.dataset.practiceAction).click();
 });
-const bpmHelp = $('bpm');
-bpmHelp.addEventListener('click', () => bpmHelp.classList.toggle('is-tip-open'));
-bpmHelp.addEventListener('blur', () => bpmHelp.classList.remove('is-tip-open'));
 document.addEventListener('pointerdown', event => {
-  if (!bpmHelp.contains(event.target)) bpmHelp.classList.remove('is-tip-open');
   document.documentElement.classList.toggle('touch-input', event.pointerType === 'touch');
   if (event.target.closest('.player')) {
     if (!event.target.closest('[data-panel], .popover')) closePanel();
@@ -1522,7 +1518,7 @@ function eventWindow(event, tolerance, rate, endTime) {
 
 function precisionWindow(event, tolerance, rate, endTime) {
   const start = event.time;
-  const reach = tolerance * 2 * rate;
+  const reach = Math.max(tolerance * 2, .25) * rate;
   return {
     start,
     open: Math.max(start - reach, event.previousTime === null ? -Infinity : (start + event.previousTime) / 2),
@@ -1535,7 +1531,7 @@ function finalizePrecision(time, finishing) {
   const rate = state.speed / 100;
   const tolerance = Number($('timing-tolerance').value) / 1000;
   const endTime = seconds(b);
-  const grace = (.09 + Math.max(0, Number($('input-delay').value) / 1000)) * rate;
+  const grace = (.16 + Math.max(0, Number($('input-delay').value) / 1000)) * rate;
   while (precisionCursor < assessment.length) {
     const event = assessment[precisionCursor];
     if (event.start >= b) break;
@@ -1559,7 +1555,7 @@ function assessSample(sample) {
   const delay = Number($('input-delay').value) / 1000;
   const attack = precision && Number.isFinite(sample.attackTime) ? transportPosition(sample.attackTime - delay) : null;
   if (precision && (!state.playing || !attack?.playing || attack.generation !== assessmentGeneration)) return;
-  const latest = precision ? Math.max(time, attack.time) + tolerance * rate * 2 : time + tolerance * rate;
+  const latest = precision ? attack.time + Math.max(tolerance * 2, .25) * rate : time + tolerance * rate;
   const candidates = [];
   for (let index = precision ? precisionCursor : keepsAssessmentHistory() ? assessmentPassStart : 0;
     index < assessment.length; index++) {
@@ -1568,9 +1564,8 @@ function assessSample(sample) {
     if (!event.eligible || event.start < a || event.start >= b || event.result) continue;
     const bounds = precision ? precisionWindow(event, tolerance, rate, endTime) : eventWindow(event, tolerance, rate, endTime);
     if (precision && (attack.time < bounds.open || attack.time > bounds.close)) continue;
-    const observation = event.pitches.length > 1 ? transportPosition(sample.chordTime) : position;
-    const observationTime = event.pitches.length > 1 ?
-      observation.time - delay * rate : precision ? attack.time : time;
+    const observation = precision ? attack : event.pitches.length > 1 ? transportPosition(sample.chordTime) : position;
+    const observationTime = precision ? attack.time : event.pitches.length > 1 ? observation.time - delay * rate : time;
     if (event.confirmAt !== null && sample.endTime >= event.confirmAt) {
       showAssessment(event, 'correct');
       continue;
@@ -1593,8 +1588,7 @@ function assessSample(sample) {
     let difference = Infinity;
     if (event.pitches.length > 1) {
       const chord = sample.chordMatches?.find(item => item.key === event.start);
-      const chordPosition = transportPosition(sample.chordTime);
-      const chordTime = chordPosition.time - Number($('input-delay').value) / 1000 * rate;
+      const chordTime = precision ? attack.time : transportPosition(sample.chordTime).time - delay * rate;
       if (chord && chordTime >= bounds.open && chordTime <= bounds.close) match = chord.matches;
     } else if (event.fret === 'X') {
       match = sample.noiseAttack && !sample.pitch;
@@ -1628,7 +1622,8 @@ function assessSample(sample) {
     }
     event.evidence += event.pitches.length > 1 ? 1 : (sample.pitchEvidence ?? 1);
     event.wrongFrames = 0;
-    if (event.evidence >= (event.fret === 'X' ? 1 : 2)) {
+    const clearPitch = precision && event.pitches.length === 1 && sample.pitch?.confidence >= .88;
+    if (event.evidence >= (event.fret === 'X' || clearPitch ? 1 : 2)) {
       if (precision) {
         const offset = (attack.time - event.time) / rate;
         event.timingOffset = offset;
@@ -1702,6 +1697,33 @@ function setInputStatus(message, active) {
   updateAulaExerciseMic(message, active);
 }
 
+async function openInputStream(media, mobileInstrument, echoCancellation) {
+  const filters = {echoCancellation, noiseSuppression: false, autoGainControl: false};
+  if (!mobileInstrument) return media.getUserMedia({audio: filters});
+  const supported = media.getSupportedConstraints?.() ?? {};
+  const audio = { ...filters, channelCount: {ideal: 1} };
+  for (const name of Object.keys(filters)) {
+    if (supported[name]) audio[name] = {exact: false};
+  }
+  try {
+    return await media.getUserMedia({audio});
+  } catch (error) {
+    if (error.name !== 'OverconstrainedError') throw error;
+    return media.getUserMedia({audio: {...filters, channelCount: {ideal: 1}}});
+  }
+}
+
+function showMobileInputFilters(settings) {
+  const status = $('input-mobile-filters');
+  status.hidden = !settings;
+  if (!settings) return;
+  const filters = [settings.echoCancellation, settings.noiseSuppression, settings.autoGainControl];
+  status.textContent = filters.some(value => value === true || typeof value === 'string') ?
+    'O navegador ainda informa processamento de voz ativo nesta entrada.' :
+    filters.every(value => value === false) ? 'O navegador informa que os filtros de voz estão desligados.' :
+    'O navegador não informou o estado de todos os filtros de voz.';
+}
+
 async function startInput() {
   if (!navigator.mediaDevices?.getUserMedia) {
     setInputStatus('Microfone indisponível neste contexto. Abra a página em localhost ou HTTPS.', false);
@@ -1716,9 +1738,9 @@ async function startInput() {
     const Audio = window.AudioContext ?? window.webkitAudioContext;
     audio ??= new Audio();
     await audio.resume();
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: !$('metronome-tool').hidden, noiseSuppression: false, autoGainControl: false }
-    });
+    const metroCapture = !$('metronome-tool').hidden;
+    const mobileInstrument = window.riffCompactLayout.matches && !metroCapture;
+    stream = await openInputStream(navigator.mediaDevices, mobileInstrument, metroCapture);
     if (request !== inputRequest) {
       stream.getTracks().forEach(item => item.stop());
       return;
@@ -1737,7 +1759,9 @@ async function startInput() {
       stream.getTracks().forEach(item => item.stop());
       return;
     }
-    input = { stream, source, gain, pipeline, configKey: null };
+    input = { stream, source, gain, pipeline, configKey: null, mobileInstrument };
+    $('input-level').min = mobileInstrument ? -82 : -60;
+    showMobileInputFilters(mobileInstrument ? stream.getAudioTracks()[0]?.getSettings?.() ?? {} : null);
     if (aula.content?.free) silenceReference();
     workerLastTime = -Infinity;
     stream.getAudioTracks().forEach(item => item.addEventListener('ended', () => {
@@ -1767,7 +1791,8 @@ function stopInput(message = 'Microfone desligado.') {
   standaloneMetronome.inputStopped();
   clearTunerConfirmation();
   if (tunerPopoverParent) showPitch(null, null);
-  $('input-level').value = -60;
+  $('input-level').value = $('input-level').min;
+  showMobileInputFilters(null);
   $('input-level').dataset.clipping = 'false';
   setInputStatus(message, false);
 }
@@ -1789,7 +1814,7 @@ function sampleInput(sample) {
   workerLastTime = sample.endTime;
   if (!$('guitar').hidden || (!$('settings').hidden && $('practice-calibration').open)) {
     const meter = $('input-level');
-    meter.value = Math.max(-60, sample.db);
+    meter.value = Math.max(meter.min, input.mobileInstrument ? sample.rawDb : sample.db);
     meter.dataset.clipping = String(sample.peak >= .98);
   }
   if (!$('metronome-tool').hidden) {
@@ -1818,7 +1843,8 @@ function configureInputAnalysis() {
       .filter(event => event.pitches.length > 1)
       .map(event => ({ key: event.start, pitches: event.pitches }));
   }
-  const config = { thresholdDb: -24 - Number($('input-sensitivity').value) * .44, chords };
+  const config = { thresholdDb: -24 - Number($('input-sensitivity').value) * .44, chords,
+    mobileInstrument: input.mobileInstrument };
   const key = JSON.stringify(config);
   if (input.configKey === key) return;
   input.configKey = key;

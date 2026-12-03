@@ -7,6 +7,7 @@ function runPitchWorker() {
   let rate = 48000;
   let filled = 0;
   let thresholdDb = -48;
+  let mobileInstrument = false;
   let previousLevel = 0;
   let previousSample = 0;
   let filteredSample = 0;
@@ -29,6 +30,7 @@ function runPitchWorker() {
     history.copyWithin(0, block.length);
     filled = Math.min(history.length, filled + block.length);
     let power = 0;
+    let rawPower = 0;
     let peak = 0;
     const highPass = Math.exp(-2 * Math.PI * 38 / rate);
     for (let i = 0; i < block.length; i++) {
@@ -37,10 +39,12 @@ function runPitchWorker() {
       previousSample = value;
       history[history.length - block.length + i] = filteredSample;
       power += filteredSample * filteredSample;
+      rawPower += value * value;
       peak = Math.max(peak, Math.abs(value));
     }
     const level = Math.sqrt(power / block.length);
     const db = 20 * Math.log10(Math.max(level, .00001));
+    const rawDb = 20 * Math.log10(Math.max(Math.sqrt(rawPower / block.length), .00001));
     const warmingUp = quietBlocks < 4;
     if (warmingUp) {
       noiseDb = quietBlocks === 0 ? db : Math.min(noiseDb, db);
@@ -48,7 +52,7 @@ function runPitchWorker() {
     } else if (db < noiseDb + 8 || db < thresholdDb) {
       noiseDb += (db - noiseDb) * (db < noiseDb ? .05 : .015);
     }
-    const gateDb = Math.max(thresholdDb, noiseDb + 9);
+    const gateDb = mobileInstrument ? Math.max(-82, thresholdDb - 18) : Math.max(thresholdDb, noiseDb + 9);
     const audible = !warmingUp && db >= gateDb;
     let length = stableMidi !== null && stableMidi > 55 ? 1024 : 2048;
     let pitch = null;
@@ -62,7 +66,7 @@ function runPitchWorker() {
     let time = packet.endTime - length / rate / 2;
     let pitchEvidence = 1;
     let onset = false;
-    const amplitudeAttack = audible && level > previousLevel * 1.65 &&
+    const amplitudeAttack = audible && level > previousLevel * (mobileInstrument ? 1.3 : 1.65) &&
       time - lastAttackTime > .025;
     if (amplitudeAttack) lastTransient = time;
     if (pitch) {
@@ -73,7 +77,8 @@ function runPitchWorker() {
         if (!continuing) pendingTime = time;
         pendingMidi = pitch.midi;
         if (stableFrames >= 2) {
-          onset = stableMidi !== null || time - lastTransient < .09;
+          onset = stableMidi !== null || time - lastTransient < .09 ||
+            (mobileInstrument && pitch.confidence >= .88);
           if (onset) stableMidi = pitch.midi;
           else pitch = null;
           time = pendingTime;
@@ -105,7 +110,7 @@ function runPitchWorker() {
     }
     previousLevel = level * .65 + previousLevel * .35;
     let chordMatches = null;
-    if (chords.length && audible && packet.endTime - lastTransient < .35 &&
+    if (chords.length && audible && packet.endTime - (mobileInstrument ? lastAttackTime : lastTransient) < .35 &&
         filled === history.length && packet.endTime - lastChordTime >= .03) {
       lastChordTime = packet.endTime;
       for (let i = 0; i < history.length; i++) spectrum[i] = history[i] * window[i];
@@ -120,7 +125,7 @@ function runPitchWorker() {
       }));
     }
     self.postMessage({
-      time, endTime: packet.endTime, pitch, pitchEvidence, onset, noiseAttack, attackId, attackTime: lastAttackTime, db, peak,
+      time, endTime: packet.endTime, pitch, pitchEvidence, onset, noiseAttack, attackId, attackTime: lastAttackTime, db, rawDb, peak,
       chordMatches, chordTime: packet.endTime - history.length / rate / 2
     });
   }
@@ -132,6 +137,7 @@ function runPitchWorker() {
       data.port.start();
     } else if (data.type === 'config') {
       thresholdDb = data.thresholdDb;
+      mobileInstrument = Boolean(data.mobileInstrument);
       chords = data.chords;
     } else if (data.type === 'samples') {
       analyse(data);

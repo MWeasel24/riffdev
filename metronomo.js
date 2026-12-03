@@ -26,6 +26,7 @@ const standaloneMetronome = (() => {
   let generation = 0;
   let changingInput = 0;
   let listening = false;
+  let lastAttackId = null;
   let welcomeSeen = false;
 
   function setMicrophone(active) {
@@ -56,7 +57,7 @@ const standaloneMetronome = (() => {
       const beat = barStart + slot;
       const active = beat === index;
       const pastWindow = listening && clock && elapsed > beat * clock.period + clock.window + .12;
-      const offset = hits.get(beat);
+      const offset = beat <= index ? hits.get(beat) : undefined;
       const result = !listening ? '' : offset === undefined
         ? pastWindow ? 'missed' : 'pending'
         : Math.abs(offset) <= .055 ? 'hit' : offset < 0 ? 'early' : 'late';
@@ -99,6 +100,7 @@ const standaloneMetronome = (() => {
     for (const tone of clicks) tone.stop();
     clicks.clear();
     hits.clear();
+    lastAttackId = null;
     toggle.textContent = 'Iniciar';
     redraw();
   }
@@ -187,7 +189,10 @@ const standaloneMetronome = (() => {
     },
     sample(sample) {
       if (!clock || !listening || (!sample.onset && !sample.noiseAttack)) return;
-      const elapsed = sample.time - Number(document.getElementById('input-delay').value) / 1000 - clock.start;
+      if (sample.attackId === lastAttackId) return;
+      lastAttackId = sample.attackId;
+      const at = Number.isFinite(sample.attackTime) ? sample.attackTime : sample.time;
+      const elapsed = at - Number(document.getElementById('input-delay').value) / 1000 - clock.start;
       const beat = Math.round(elapsed / clock.period);
       const offset = elapsed - beat * clock.period;
       if (beat < 0 || Math.abs(offset) > clock.window || hits.has(beat)) return;

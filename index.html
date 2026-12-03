@@ -428,7 +428,7 @@
       </div><span id="duration"></span></div>
       <div class="controls">
         <div class="control-group transport">
-          <div class="speed"><button id="bpm" type="button" data-tip="Batidas por minuto" aria-description="Batidas por minuto"></button><input id="speed" type="range" min="25" max="100" value="100" aria-label="Velocidade da reprodução"><button class="icon" id="preset" type="button" aria-label="Velocidade de reprodução: 100%. Alternar predefinição">100%</button></div>
+          <div class="speed"><span id="bpm" data-tip="Batidas por minuto"></span><input id="speed" type="range" min="25" max="100" value="100" aria-label="Velocidade da reprodução"><button class="icon" id="preset" type="button" aria-label="Velocidade de reprodução: 100%. Alternar predefinição">100%</button></div>
           <button class="icon" id="metro" data-icon="metronome" aria-label="Metrônomo" aria-pressed="false"></button>
           <button class="icon" id="free-note-wait" data-icon="sandglass" aria-label="Esperar pela nota" aria-pressed="false"></button>
         </div>
@@ -472,6 +472,7 @@
         <button class="demo-button" id="calibrate-input">Calibrar com metrônomo</button>
         <p class="demo" id="calibration-status" role="status">Toque uma nota curta junto de cada clique.</p>
         <p id="input-status" class="demo" role="status">Microfone desligado.</p>
+        <p id="input-mobile-filters" class="demo" hidden></p>
         </div>
       </section>
       <section class="popover" id="settings" aria-label="Configurações" hidden>
